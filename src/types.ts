@@ -49,7 +49,9 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'cyber' | 'core';
+
+export type DecryptionRank = 'S' | 'A' | 'B';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -65,6 +67,10 @@ export interface GameEvents {
   'coins:changed': { coins: number };
   'lives:changed': { lives: number };
   'score:changed': { score: number };
+  'phase:changed': { bit: 0 | 1 };
+  'shards:changed': { shards: number; total: number };
+  'checkpoint:reached': { tx: number; ty: number };
+  'ai:status': { mode: 'online' | 'offline' | 'idle'; label: string };
   'level:started': {
     levelId: string;
     name: string;
@@ -86,4 +92,8 @@ export interface RunResult {
   coins: number;
   score: number;
   lives: number;
+  shards?: number;
+  totalShards?: number;
+  timeMs?: number;
+  rank?: DecryptionRank;
 }

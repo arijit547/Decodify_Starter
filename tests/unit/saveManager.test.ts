@@ -76,4 +76,19 @@ describe('SaveManager', () => {
     expect(second.isUnlocked('1-2')).toBe(true);
     expect(second.isUnlocked('1-3')).toBe(true);
   });
+
+  it('tracks max shards and fastest bestTimeMs while preserving version 1', () => {
+    const save = new SaveManager(memoryStorage());
+    save.recordBest('1-1', { coins: 8, score: 400, shards: 2, bestTimeMs: 42_000 });
+    save.recordBest('1-1', { coins: 6, score: 600, shards: 3, bestTimeMs: 31_500 });
+    save.recordBest('1-1', { coins: 5, score: 300, shards: 1, bestTimeMs: 55_000 });
+
+    expect(save.snapshot.version).toBe(1);
+    expect(save.bestFor('1-1')).toEqual({
+      coins: 8,
+      score: 600,
+      shards: 3,
+      bestTimeMs: 31_500,
+    });
+  });
 });
