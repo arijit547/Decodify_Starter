@@ -1,16 +1,14 @@
 import { seededRandom } from '@/utils/math';
 import type { LevelDef, SpawnSpec, ThemeName } from '@/types';
 
-const WIDTH = 48;
+const WIDTH = 88;
 const HEIGHT = 16;
 const FLOOR_ROW = 14;
 
 /**
- * Deterministic, seeded procedural stage builder used as the guaranteed-playable
- * offline fallback for `[G] AI Level Forge` (`EC-11`).
- *
- * Every generated level passes `validateLevel()` and `checkPlayabilityHeuristics()`
- * with zero errors and always includes 3 Cipher Shards, 1 Checkpoint, and 1 Goal.
+ * Deterministic, seeded lengthy procedural stage builder (`88` tiles, `6` modular
+ * randomized chunks, `3` Signal Beacon Checkpoints, `3` Cipher Shards) used as the
+ * guaranteed-playable offline fallback for `[G] AI Level Forge` (`EC-11`).
  */
 export function buildProceduralFallbackLevel(seed = 1): LevelDef {
   const safeSeed = Math.abs(Math.floor(seed)) || 1;
@@ -34,67 +32,65 @@ export function buildProceduralFallbackLevel(seed = 1): LevelDef {
     }
   };
 
-  // Start deck (cols 0..8)
-  fillFloor(0, 8);
+  // Start deck (cols 0..9)
+  fillFloor(0, 9);
   objects.push({
     type: 'npc.keeper',
     x: 5,
     y: FLOOR_ROW - 1,
     name: 'Oracle',
     lines: [
-      `Neural Sandbox Seed #${safeSeed} synthesized.`,
-      'Flip Polarity [E] and Packet Dash [Shift/X] to clear the vault.',
-      'Collect all 3 Cipher Shards for an S-Rank decryption!',
+      `Lengthy Neural Vault #${safeSeed} synthesized (3 Checkpoints)!`,
+      'Double Jump [SPACE x2], Dash [Shift/X], and flip Polarity [E].',
+      'Watch out — the ground can split open beneath your feet!',
     ],
   });
-  objects.push({ type: 'coin', x: 6, y: FLOOR_ROW - 1 });
   objects.push({ type: 'coin', x: 7, y: FLOOR_ROW - 1 });
+  objects.push({ type: 'coin', x: 8, y: FLOOR_ROW - 1 });
 
-  // Three modular middle sectors (cols 9..39, each 10 tiles wide)
-  const variants = ['phase-bridge', 'drone-chasm', 'sentinel-deck', 'laser-vault'];
+  // Six lengthy randomized modular chunks (cols 10..75, each 11 tiles wide)
+  const variants = ['phase-bridge', 'drone-chasm', 'sentinel-deck', 'laser-vault', 'sprint-deck'];
   const chosen: string[] = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 6; i++) {
     const pick = variants[Math.floor(rand() * variants.length)] ?? 'phase-bridge';
     chosen.push(pick);
   }
 
   chosen.forEach((variant, index) => {
-    const base = 9 + index * 10;
+    const base = 10 + index * 11;
     const primaryBit: 0 | 1 = (safeSeed + index) % 2 === 0 ? 0 : 1;
     const altBit: 0 | 1 = primaryBit === 0 ? 1 : 0;
+    const hasShard = index === 0 || index === 2 || index === 4;
 
     if (variant === 'phase-bridge') {
-      // Gap with alternating [0]/[1] phase pads and raised shard
-      fillFloor(base, base + 1);
-      fillFloor(base + 8, base + 9);
-      objects.push({ type: 'block.phase', x: base + 3, y: FLOOR_ROW - 1, bit: primaryBit });
+      fillFloor(base, base + 2);
+      fillFloor(base + 8, base + 10);
       objects.push({ type: 'block.phase', x: base + 4, y: FLOOR_ROW - 1, bit: primaryBit });
-      objects.push({ type: 'block.phase', x: base + 6, y: FLOOR_ROW - 2, bit: altBit });
-      objects.push({ type: 'pickup.shard', x: base + 6, y: FLOOR_ROW - 4 });
-      objects.push({ type: 'coin', x: base + 3, y: FLOOR_ROW - 3 });
+      objects.push({ type: 'block.phase', x: base + 5, y: FLOOR_ROW - 1, bit: primaryBit });
+      objects.push({ type: 'block.phase', x: base + 7, y: FLOOR_ROW - 2, bit: altBit });
+      if (hasShard) objects.push({ type: 'pickup.shard', x: base + 7, y: FLOOR_ROW - 4 });
       objects.push({ type: 'coin', x: base + 4, y: FLOOR_ROW - 3 });
+      objects.push({ type: 'coin', x: base + 5, y: FLOOR_ROW - 3 });
     } else if (variant === 'drone-chasm') {
-      // Hovering BitDrone stepping stone across gap + upper one-way deck
-      fillFloor(base, base + 1);
-      fillFloor(base + 8, base + 9);
-      setTile(base + 3, FLOOR_ROW - 4, '=');
+      fillFloor(base, base + 2);
+      fillFloor(base + 8, base + 10);
       setTile(base + 4, FLOOR_ROW - 4, '=');
       setTile(base + 5, FLOOR_ROW - 4, '=');
-      objects.push({ type: 'block.phase', x: base + 3, y: FLOOR_ROW - 1, bit: primaryBit });
+      setTile(base + 6, FLOOR_ROW - 4, '=');
+      objects.push({ type: 'block.phase', x: base + 4, y: FLOOR_ROW - 1, bit: primaryBit });
       objects.push({
         type: 'enemy.hover',
-        x: base + 5,
+        x: base + 6,
         y: FLOOR_ROW - 2,
         axis: 'x',
         span: 2.5,
-        speed: 2.0,
+        speed: 2.1,
       });
-      objects.push({ type: 'pickup.shard', x: base + 4, y: FLOOR_ROW - 5 });
-      objects.push({ type: 'coin', x: base + 3, y: FLOOR_ROW - 5 });
-      objects.push({ type: 'coin', x: base + 5, y: FLOOR_ROW - 5 });
+      if (hasShard) objects.push({ type: 'pickup.shard', x: base + 5, y: FLOOR_ROW - 5 });
+      objects.push({ type: 'coin', x: base + 4, y: FLOOR_ROW - 5 });
+      objects.push({ type: 'coin', x: base + 6, y: FLOOR_ROW - 5 });
     } else if (variant === 'sentinel-deck') {
-      // Solid arena guarded by a polarity-shielded GlitchSentinel
-      fillFloor(base, base + 9);
+      fillFloor(base, base + 10);
       setTile(base + 3, FLOOR_ROW - 3, '=');
       setTile(base + 4, FLOOR_ROW - 3, '=');
       setTile(base + 5, FLOOR_ROW - 3, '=');
@@ -105,12 +101,20 @@ export function buildProceduralFallbackLevel(seed = 1): LevelDef {
         y: FLOOR_ROW - 1,
         shieldBit: primaryBit,
       });
-      objects.push({ type: 'pickup.shard', x: base + 5, y: FLOOR_ROW - 5 });
+      if (hasShard) objects.push({ type: 'pickup.shard', x: base + 5, y: FLOOR_ROW - 5 });
       objects.push({ type: 'coin', x: base + 3, y: FLOOR_ROW - 4 });
       objects.push({ type: 'coin', x: base + 6, y: FLOOR_ROW - 4 });
+    } else if (variant === 'sprint-deck') {
+      // Wide flat solid deck ideal for randomized physical Devil traps & splitting pits!
+      fillFloor(base, base + 10);
+      setTile(base + 4, FLOOR_ROW - 4, '=');
+      setTile(base + 5, FLOOR_ROW - 4, '=');
+      setTile(base + 6, FLOOR_ROW - 4, '=');
+      if (hasShard) objects.push({ type: 'pickup.shard', x: base + 5, y: FLOOR_ROW - 5 });
+      objects.push({ type: 'coin', x: base + 4, y: FLOOR_ROW - 5 });
+      objects.push({ type: 'coin', x: base + 6, y: FLOOR_ROW - 5 });
     } else {
-      // Spring + telegraphed PulseLaser + elevated shard alcove
-      fillFloor(base, base + 9);
+      fillFloor(base, base + 10);
       setTile(base + 2, FLOOR_ROW - 1, 'S');
       setTile(base + 4, FLOOR_ROW - 5, '=');
       setTile(base + 5, FLOOR_ROW - 5, '=');
@@ -121,27 +125,27 @@ export function buildProceduralFallbackLevel(seed = 1): LevelDef {
         y: FLOOR_ROW - 1,
         periodMs: 2200,
         activeMs: 800,
-        offsetMs: index * 400,
+        offsetMs: index * 350,
         heightTiles: 3,
       });
-      objects.push({ type: 'pickup.shard', x: base + 5, y: FLOOR_ROW - 6 });
+      if (hasShard) objects.push({ type: 'pickup.shard', x: base + 5, y: FLOOR_ROW - 6 });
       objects.push({ type: 'coin', x: base + 4, y: FLOOR_ROW - 6 });
       objects.push({ type: 'coin', x: base + 6, y: FLOOR_ROW - 6 });
     }
 
-    if (index === 1) {
-      // Guarantee solid footing for mid-stage checkpoint at base + 9
-      fillFloor(base + 8, base + 9);
+    // Place 3 well-spaced Signal Beacon Checkpoints across the lengthy run!
+    if (index === 1 || index === 3 || index === 5) {
+      fillFloor(base + 8, base + 10);
       objects.push({ type: 'checkpoint', x: base + 9, y: FLOOR_ROW - 1 });
     }
   });
 
-  // Goal deck (cols 39..47)
-  fillFloor(39, WIDTH - 1);
-  objects.push({ type: 'enemy.walker', x: 41, y: FLOOR_ROW - 1 });
-  objects.push({ type: 'goal', x: 45, y: FLOOR_ROW - 1 });
+  // Goal deck (cols 76..87)
+  fillFloor(76, WIDTH - 1);
+  objects.push({ type: 'enemy.walker', x: 79, y: FLOOR_ROW - 1 });
+  objects.push({ type: 'goal', x: WIDTH - 3, y: FLOOR_ROW - 1 });
 
-  const theme: ThemeName = safeSeed % 2 === 0 ? 'cyber' : 'core';
+  const theme: ThemeName = safeSeed % 3 === 0 ? 'dusk' : safeSeed % 2 === 0 ? 'cyber' : 'core';
 
   return {
     id: 'ai-vault',
@@ -157,6 +161,6 @@ export function buildProceduralFallbackLevel(seed = 1): LevelDef {
     },
     map: grid.map((row) => row.join('')),
     objects,
-    hint: `AI Forge Seed #${safeSeed} — Phase-Shift [E], Dash [Shift/X], and reach the spire!`,
+    hint: `AI Forge Seed #${safeSeed} (3 Checkpoints) — Double Jump [SPACE x2], Dash [Shift/X], watch the floor!`,
   };
 }

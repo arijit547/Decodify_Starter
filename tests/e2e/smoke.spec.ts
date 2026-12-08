@@ -217,3 +217,26 @@ test('pressing G forges and completes AI Vault offline with zero errors', async 
   expect(outcome).toBe('complete');
   expect(errors, errors.join('\n')).toEqual([]);
 });
+
+test('profile modal allows editing custom player name with WASD/Space letters and saves cleanly', async ({ page }) => {
+  const errors = collectErrors(page);
+  await bootToLevelSelect(page);
+
+  await page.keyboard.press('KeyO');
+  const nameInput = page.locator('#dcd-name-input');
+  await expect(nameInput).toBeVisible();
+  await nameInput.click();
+  await nameInput.fill('');
+  await page.keyboard.type('ARIJIT DEV');
+  await expect(nameInput).toHaveValue('ARIJIT DEV');
+
+  await page.locator('#dcd-save-btn').click();
+  await expect(nameInput).toBeHidden();
+
+  const savedName = await page.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem('decodify.profile.v1') ?? 'null');
+    return raw?.name ?? null;
+  });
+  expect(savedName).toBe('ARIJIT DEV');
+  expect(errors, errors.join('\n')).toEqual([]);
+});

@@ -39,7 +39,14 @@ class InputManager {
     window.addEventListener('blur', this.onBlur);
   }
 
+  private isTypingTarget(target: EventTarget | null): boolean {
+    if (typeof HTMLElement === 'undefined' || !(target instanceof HTMLElement)) return false;
+    const tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+  }
+
   private onKeyDown = (event: KeyboardEvent): void => {
+    if (this.isTypingTarget(event.target)) return;
     if (CAPTURED.has(event.code)) {
       event.preventDefault();
       if (event.repeat) return;
@@ -51,6 +58,7 @@ class InputManager {
   };
 
   private onKeyUp = (event: KeyboardEvent): void => {
+    if (this.isTypingTarget(event.target)) return;
     if (CAPTURED.has(event.code)) {
       event.preventDefault();
       this.held.delete(event.code);

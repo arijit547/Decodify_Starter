@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { profileManager, type PlayerProfile } from '@/systems/ProfileManager';
 import { seededRandom } from '@/utils/math';
-import { drawStyledHeroSheet, loadImageFromDataUrl } from '@/utils/pixelify';
+import { drawStyledHeroSheet, HERO_SPRITE_SIZE, loadImageFromDataUrl } from '@/utils/pixelify';
 
 /**
  * All art in the starter is **generated at runtime** with the canvas API.
@@ -46,8 +46,8 @@ export const TEX = {
   deathMark: 'death-mark',
 } as const;
 
-/** The hero sheet is 8 frames of 32×32, laid out left to right. */
-export const HERO_FRAME_SIZE = 32;
+/** The hero sheet is 8 frames of 48×48 full-human sprites, laid out left to right. */
+export const HERO_FRAME_SIZE = HERO_SPRITE_SIZE;
 export const HERO_FRAME_COUNT = 8;
 
 type Ctx = CanvasRenderingContext2D;
@@ -832,7 +832,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
 
   // Hero and walker are strips, so we slice them into frames manually.
   makeCanvas(scene, TEX.hero, HERO_FRAME_SIZE * HERO_FRAME_COUNT, HERO_FRAME_SIZE, (ctx) => {
-    drawHero(ctx);
+    drawStyledHeroSheet(ctx, profileManager.get(), null);
   });
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
   refreshHeroAvatarTexture(scene.textures, profileManager.get());

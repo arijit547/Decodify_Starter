@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { synth } from '@/core/synth';
+import { WORLDS } from '@/levels/worlds';
 import { leaderboard, type LeaderboardEntry, type LeaderboardSort } from '@/systems/LeaderboardManager';
 import { mountModal } from '@/ui/OverlayShell';
 import { openProfileModal } from '@/ui/ProfileModal';
@@ -77,6 +78,7 @@ export function openLeaderboardModal(game?: Phaser.Game, onProfileSaved?: () => 
     const resetBtn = modal.querySelector<HTMLButtonElement>('#dcd-reset-lb')!;
 
     const renderTable = () => {
+      const totalSectors = WORLDS.flatMap((w) => w.levels).length;
       const rows = leaderboard.getSorted(sortBy);
       const htmlRows = rows
         .map((entry, idx) => {
@@ -98,7 +100,7 @@ export function openLeaderboardModal(game?: Phaser.Game, onProfileSaved?: () => 
                 </div>
               </td>
               <td style="color:#67e8f9; font-weight:800;">${entry.score}</td>
-              <td style="color:#a7f3d0;">${entry.sectorsCleared}/5</td>
+              <td style="color:#a7f3d0;">${entry.sectorsCleared}/${totalSectors}</td>
               <td style="color:#22f5d4;">◆ ${entry.shards}</td>
               <td style="color:#fda4af;">✕ ${entry.deaths}</td>
               <td style="color:#cbd5e1;">${formatBoardTime(entry.bestTimeMs)}</td>

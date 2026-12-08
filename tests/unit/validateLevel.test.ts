@@ -72,11 +72,11 @@ describe('validateLevel', () => {
   });
 });
 
-describe('Decodify 2-world campaign levels', () => {
-  it('registers 5 ordered stages across 2 worlds starting with 1-1 and 1-2', () => {
+describe('Decodify 3-world campaign levels', () => {
+  it('registers 8 ordered stages across 3 worlds starting with 1-1 and 1-2', () => {
     const levels = WORLDS.flatMap((w) => w.levels);
-    expect(WORLDS.length).toBe(2);
-    expect(levels.map((l) => l.id)).toEqual(['1-1', '1-2', '1-3', '2-1', '2-2']);
+    expect(WORLDS.length).toBe(3);
+    expect(levels.map((l) => l.id)).toEqual(['1-1', '1-2', '1-3', '2-1', '2-2', '2-3', '3-1', '3-2']);
   });
 
   it('validates every campaign stage with 0 errors, 3 shards, a checkpoint, and known entity types', () => {

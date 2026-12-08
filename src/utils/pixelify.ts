@@ -199,9 +199,12 @@ function roundedRect(
   ctx.closePath();
 }
 
+export const HERO_SPRITE_SIZE = 48;
+
 /**
- * Draws the 8-frame (`256 x 32`) animated 2D playable hero spritesheet using
- * either one of the 6 built-in avatars OR the player's uploaded 2D pixelated photo.
+ * Draws the 8-frame (`384 x 48`) animated full-human 2D playable hero spritesheet
+ * (distinct head, hair/face or uploaded 2D pixelated photo, neck, cyber jacket torso,
+ * articulated swinging arms/hands, and striding legs/sneakers).
  */
 export function drawStyledHeroSheet(
   ctx: CanvasRenderingContext2D,
@@ -210,7 +213,7 @@ export function drawStyledHeroSheet(
 ): void {
   const preset = getBuiltInAvatar(profile.avatarId);
   const useCustom = profile.avatarMode === 'custom' && Boolean(customImg);
-  const frameSize = 32;
+  const frameSize = HERO_SPRITE_SIZE;
 
   ctx.imageSmoothingEnabled = false;
 
@@ -221,168 +224,167 @@ export function drawStyledHeroSheet(
 
     const isRun = index >= 1 && index <= 4;
     const phase = isRun ? index - 1 : 0;
-    const bob = isRun && phase % 2 === 1 ? 1 : 0;
+    const bob = isRun && phase % 2 === 1 ? -1 : 0;
     const hurt = index === 7;
+    const jump = index === 5;
+    const fall = index === 6;
 
-    let footA = 26;
-    let footB = 26;
-    let offA = -6;
-    let offB = 2;
+    // Articulated human stride & arm swing poses per frame
+    const legSwing = isRun ? ([4, 0, -4, 0][phase] ?? 0) : jump ? 3 : fall ? 5 : hurt ? 4 : 0;
+    const legLiftA = isRun ? ([0, 2, 0, 0][phase] ?? 0) : jump ? 4 : 0;
+    const legLiftB = isRun ? ([0, 0, 0, 2][phase] ?? 0) : jump ? 2 : 0;
+    const armSwing = isRun ? ([-4, 0, 4, 0][phase] ?? 0) : jump ? -6 : fall ? 5 : 0;
 
-    if (isRun) {
-      const swing = [0, 2, 0, -2][phase] ?? 0;
-      const lift = [0, 1, 0, 1][phase] ?? 0;
-      offA = -6 + swing;
-      offB = 2 - swing;
-      footA = 26 - lift;
-      footB = 26 - (1 - lift);
-    } else if (index === 5) {
-      footA = 24;
-      footB = 24;
-      offA = -5;
-      offB = 1;
-    } else if (index === 6) {
-      offA = -8;
-      offB = 4;
-    } else if (hurt) {
-      footA = 25;
-      footB = 25;
-      offA = -8;
-      offB = 4;
-    }
+    // --- 1. Back Arm (human sleeve + hand) ---
+    const backArmX = ox + 17 - Math.round(armSwing * 0.8);
+    const backArmY = jump ? 17 + bob : 22 + bob;
+    ctx.fillStyle = preset.bodyDark;
+    ctx.fillRect(backArmX, backArmY, 4, 9);
+    ctx.fillStyle = preset.skin;
+    ctx.fillRect(backArmX, backArmY + 8, 4, 3);
 
-    // Shoes
-    ctx.fillStyle = '#1f2433';
-    roundedRect(ctx, ox + 16 + offA, footA, 6, 4, 2);
+    // --- 2. Back Leg (human trouser + sneaker) ---
+    const backLegX = ox + 19 - legSwing;
+    const backLegY = 33 + bob - legLiftB;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(backLegX, backLegY, 5, 9);
+    ctx.fillStyle = preset.shoes;
+    ctx.fillRect(backLegX, backLegY + 8, 7, 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(backLegX, backLegY + 11, 7, 1);
+
+    // --- 3. Front Leg (human trouser + sneaker) ---
+    const frontLegX = ox + 24 + legSwing;
+    const frontLegY = 33 + bob - legLiftA;
+    ctx.fillStyle = preset.pants;
+    ctx.fillRect(frontLegX, frontLegY, 5, 9);
+    ctx.fillStyle = preset.shoes;
+    ctx.fillRect(frontLegX, frontLegY + 8, 7, 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(frontLegX, frontLegY + 11, 7, 1);
+
+    // --- 4. Human Torso (jacket, collar, zipper, belt & scarf) ---
+    ctx.fillStyle = preset.body;
+    roundedRect(ctx, ox + 17, 20 + bob, 14, 14, 3);
     ctx.fill();
-    roundedRect(ctx, ox + 16 + offB, footB, 6, 4, 2);
-    ctx.fill();
+    // Jacket shadow & side shading
+    ctx.fillStyle = preset.bodyDark;
+    ctx.fillRect(ox + 17, 29 + bob, 14, 5);
+    // Center cyber zipper / emblem
+    ctx.fillStyle = preset.accent;
+    ctx.fillRect(ox + 23, 22 + bob, 2, 10);
+    // Waist belt + buckle
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(ox + 17, 32 + bob, 14, 2);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(ox + 23, 32 + bob, 3, 2);
+    // Flowing scarf collar
+    ctx.fillStyle = preset.scarf;
+    ctx.fillRect(ox + 16, 19 + bob, 16, 3);
+    ctx.fillRect(ox + 11, 20 + bob + (isRun ? phase % 2 : 0), 6, 3);
 
+    // --- 5. Human Neck ---
+    ctx.fillStyle = preset.skin;
+    ctx.fillRect(ox + 21, 16 + bob, 6, 4);
+
+    // --- 6. Human Head (Built-in detailed human face + hair OR Uploaded 2D Pixelated Photo!) ---
     if (useCustom && customImg) {
-      // Compact cyber torso underneath the custom 2D pixelated photo head
-      ctx.fillStyle = preset.bodyDark;
-      roundedRect(ctx, ox + 9, 18 + bob, 14, 9, 3);
-      ctx.fill();
-      ctx.fillStyle = preset.scarf;
-      ctx.fillRect(ox + 9, 18 + bob, 14, 3);
-      ctx.fillRect(ox + 21, 19 + bob, 5, 3);
-
-      // Arms
-      ctx.fillStyle = preset.accent;
-      if (index === 5) {
-        roundedRect(ctx, ox + 5, 13 + bob, 4, 7, 2);
-        ctx.fill();
-      } else {
-        roundedRect(ctx, ox + 5, 18 + bob, 4, 6, 2);
-        ctx.fill();
-        roundedRect(ctx, ox + 23, 18 + bob, 4, 6, 2);
-        ctx.fill();
-      }
-
-      // Uploaded photo rendered as crisp 18x18 pixel-art character head!
-      const headX = ox + 7;
+      const headX = ox + 15;
       const headY = 1 + bob;
       ctx.fillStyle = '#070d19';
-      ctx.fillRect(headX - 1, headY - 1, 20, 20);
-      ctx.drawImage(customImg, headX, headY, 18, 18);
+      ctx.fillRect(headX - 1, headY - 1, 20, 19);
+      ctx.drawImage(customImg, headX, headY, 18, 17);
       ctx.strokeStyle = hurt ? '#ff3b6b' : preset.accent;
       ctx.lineWidth = 1;
-      ctx.strokeRect(headX - 0.5, headY - 0.5, 19, 19);
-
+      ctx.strokeRect(headX - 0.5, headY - 0.5, 19, 18);
       if (hurt) {
         ctx.fillStyle = 'rgba(255, 59, 107, 0.45)';
-        ctx.fillRect(headX, headY, 18, 18);
+        ctx.fillRect(headX, headY, 18, 17);
+      }
+    } else {
+      // Human face shape + ear
+      ctx.fillStyle = preset.skin;
+      roundedRect(ctx, ox + 17, 5 + bob, 14, 13, 4);
+      ctx.fill();
+      ctx.fillRect(ox + 16, 10 + bob, 2, 3); // ear
+
+      // Stylized human hair crown + bangs
+      ctx.fillStyle = preset.hair;
+      roundedRect(ctx, ox + 16, 3 + bob, 16, 6, 3);
+      ctx.fill();
+      ctx.fillRect(ox + 16, 6 + bob, 3, 5); // sideburn/back hair
+      ctx.fillRect(ox + 19, 2 + bob, 4, 2); // spiky hair tuft
+      ctx.fillRect(ox + 25, 2 + bob, 4, 2);
+
+      // Headgear per human character
+      if (preset.headgear === 'horns') {
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(ox + 17, 1 + bob, 3, 3);
+        ctx.fillRect(ox + 28, 1 + bob, 3, 3);
+      } else if (preset.headgear === 'crown') {
+        ctx.fillStyle = '#ffd166';
+        ctx.fillRect(ox + 18, 1 + bob, 12, 3);
+        ctx.fillRect(ox + 23, 0 + bob, 2, 2);
+      } else if (preset.headgear === 'halo') {
+        ctx.strokeStyle = '#f0abfc';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(ox + 18, 0.5 + bob, 12, 2.5);
+      } else if (preset.headgear === 'antenna') {
+        ctx.fillStyle = '#6ee7b7';
+        ctx.fillRect(ox + 15, 7 + bob, 2, 5); // cyber headset
+        ctx.fillRect(ox + 15, 11 + bob, 5, 2); // mic boom
+      } else if (preset.headgear === 'bandana') {
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(ox + 16, 6 + bob, 16, 3);
+        ctx.fillRect(ox + 11, 7 + bob, 5, 2); // bandana tails
+        // Lower ninja face mask
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(ox + 18, 13 + bob, 13, 5);
       }
 
-      ctx.restore();
-      continue;
+      // Expressive human eyes / cyber shades + mouth
+      if (hurt) {
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 1.4;
+        [21.5, 27.5].forEach((ex) => {
+          ctx.beginPath();
+          ctx.moveTo(ox + ex - 1.5, 9.5 + bob);
+          ctx.lineTo(ox + ex + 1.5, 12.5 + bob);
+          ctx.moveTo(ox + ex + 1.5, 9.5 + bob);
+          ctx.lineTo(ox + ex - 1.5, 12.5 + bob);
+          ctx.stroke();
+        });
+      } else {
+        // White sclera + colored iris + highlight
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(ox + 20, 9 + bob, 4, 3);
+        ctx.fillRect(ox + 26, 9 + bob, 4, 3);
+        ctx.fillStyle = preset.visor;
+        ctx.fillRect(ox + 22, 9 + bob, 2, 3);
+        ctx.fillRect(ox + 28, 9 + bob, 2, 3);
+        ctx.fillStyle = preset.eye;
+        ctx.fillRect(ox + 22, 10 + bob, 1, 1);
+        ctx.fillRect(ox + 28, 10 + bob, 1, 1);
+        // Subtle smile (hidden if ninja mask)
+        if (preset.headgear !== 'bandana') {
+          ctx.fillStyle = '#9a5b3c';
+          ctx.fillRect(ox + 23, 14 + bob, 4, 1);
+        }
+      }
     }
 
-    // Built-in cyber hero body
+    // --- 7. Front Arm (human sleeve + hand) ---
+    const frontArmX = ox + 26 + Math.round(armSwing * 0.85);
+    const frontArmY = jump ? 16 + bob : 22 + bob;
     ctx.fillStyle = preset.body;
-    roundedRect(ctx, ox + 8, 7 + bob, 16, 20, 7);
-    ctx.fill();
-    ctx.fillStyle = preset.bodyDark;
-    roundedRect(ctx, ox + 8, 21 + bob, 16, 6, 5);
-    ctx.fill();
+    ctx.fillRect(frontArmX, frontArmY, 4, 9);
+    ctx.fillStyle = preset.skin;
+    ctx.fillRect(frontArmX, frontArmY + 8, 4, 3);
 
-    // Scarf / belt
-    ctx.fillStyle = preset.scarf;
-    roundedRect(ctx, ox + 8, 16 + bob, 16, 4, 2);
-    ctx.fill();
-    ctx.fillRect(ox + 21, 18 + bob, 5, 3);
-
-    // Distinctive pixel headgear per built-in avatar
-    if (preset.headgear === 'horns') {
-      ctx.fillStyle = '#fde047';
-      ctx.beginPath();
-      ctx.moveTo(ox + 9, 8 + bob);
-      ctx.lineTo(ox + 6, 2 + bob);
-      ctx.lineTo(ox + 13, 7 + bob);
-      ctx.moveTo(ox + 23, 8 + bob);
-      ctx.lineTo(ox + 26, 2 + bob);
-      ctx.lineTo(ox + 19, 7 + bob);
-      ctx.fill();
-    } else if (preset.headgear === 'crown') {
-      ctx.fillStyle = '#ffd166';
-      ctx.fillRect(ox + 10, 4 + bob, 12, 3);
-      ctx.fillRect(ox + 10, 2 + bob, 2, 3);
-      ctx.fillRect(ox + 15, 1 + bob, 2, 4);
-      ctx.fillRect(ox + 20, 2 + bob, 2, 3);
-    } else if (preset.headgear === 'halo') {
-      ctx.strokeStyle = '#f0abfc';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(ox + 10, 2 + bob, 12, 3);
-    } else if (preset.headgear === 'antenna') {
-      ctx.fillStyle = '#6ee7b7';
-      ctx.fillRect(ox + 15, 2 + bob, 2, 5);
-      ctx.fillRect(ox + 14, 1 + bob, 4, 2);
-    } else if (preset.headgear === 'bandana') {
-      ctx.fillStyle = '#ef4444';
-      ctx.fillRect(ox + 8, 8 + bob, 16, 3);
-      ctx.fillRect(ox + 23, 9 + bob, 5, 2);
-    }
-
-    // Cyber visor + glowing eyes
-    ctx.fillStyle = preset.visor;
-    roundedRect(ctx, ox + 10, 10 + bob, 13, 6, 2.5);
-    ctx.fill();
-    if (hurt) {
-      ctx.strokeStyle = '#ff6b6b';
-      ctx.lineWidth = 1.4;
-      [13.5, 19.5].forEach((x) => {
-        ctx.beginPath();
-        ctx.moveTo(ox + x - 1.5, 11.5 + bob);
-        ctx.lineTo(ox + x + 1.5, 14.5 + bob);
-        ctx.moveTo(ox + x + 1.5, 11.5 + bob);
-        ctx.lineTo(ox + x - 1.5, 14.5 + bob);
-        ctx.stroke();
-      });
-    } else {
-      ctx.fillStyle = preset.eye;
-      ctx.fillRect(ox + 12, 11.6 + bob, 3, 2.6);
-      ctx.fillRect(ox + 18, 11.6 + bob, 3, 2.6);
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(ox + 12.5, 11.6 + bob, 1, 1);
-      ctx.fillRect(ox + 18.5, 11.6 + bob, 1, 1);
-    }
-
-    // Arms
-    ctx.fillStyle = preset.body;
-    if (index === 5) {
-      roundedRect(ctx, ox + 5, 10 + bob, 4, 8, 2);
-      ctx.fill();
-    } else {
-      roundedRect(ctx, ox + 5, 15 + bob, 4, 7, 2);
-      ctx.fill();
-      roundedRect(ctx, ox + 23, 15 + bob, 4, 7, 2);
-      ctx.fill();
-    }
-
-    // Outline
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)';
+    // Subtle crisp dark outline around jacket
+    ctx.strokeStyle = 'rgba(7, 13, 25, 0.55)';
     ctx.lineWidth = 1;
-    roundedRect(ctx, ox + 8, 7 + bob, 16, 20, 7);
+    roundedRect(ctx, ox + 17, 20 + bob, 14, 14, 3);
     ctx.stroke();
 
     ctx.restore();
@@ -391,15 +393,15 @@ export function drawStyledHeroSheet(
 
 const portraitCache = new Map<string, string>();
 
-/** Renders a crisp 64×64 pixel-art portrait data URL for any built-in avatar. */
+/** Renders a crisp 64×64 full-human pixel-art portrait data URL for any built-in avatar. */
 export function renderBuiltInPortraitDataUrl(avatarId: BuiltInAvatarId): string {
   const cached = portraitCache.get(avatarId);
   if (cached) return cached;
   if (typeof document === 'undefined') return '';
 
   const sheet = document.createElement('canvas');
-  sheet.width = 256;
-  sheet.height = 32;
+  sheet.width = HERO_SPRITE_SIZE * 8;
+  sheet.height = HERO_SPRITE_SIZE;
   const sctx = sheet.getContext('2d');
   if (!sctx) return '';
 
@@ -423,7 +425,7 @@ export function renderBuiltInPortraitDataUrl(avatarId: BuiltInAvatarId): string 
   octx.fillStyle = '#091529';
   octx.fillRect(0, 0, 64, 64);
   octx.imageSmoothingEnabled = false;
-  octx.drawImage(sheet, 0, 0, 32, 32, 4, 4, 56, 56);
+  octx.drawImage(sheet, 0, 0, HERO_SPRITE_SIZE, HERO_SPRITE_SIZE, 2, 2, 60, 60);
   octx.strokeStyle = preset.accent;
   octx.lineWidth = 3;
   octx.strokeRect(1.5, 1.5, 61, 61);

@@ -158,7 +158,7 @@ export class GameScene extends Phaser.Scene {
 
     const spawnTile = gameState.checkpoint ?? def.playerStart;
     const spawn = this.level.tileToWorld(spawnTile.x, spawnTile.y);
-    this.player = createPlayer(this, spawn.x, spawn.y);
+    this.player = createPlayer(this, spawn.x, spawn.y - 8);
 
     this.setupCamera();
     this.setupCollisions();

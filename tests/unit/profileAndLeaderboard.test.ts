@@ -78,9 +78,9 @@ describe('ProfileManager, Pixelify, and LeaderboardManager', () => {
       avatarMode: 'custom',
       avatarId: 'packet',
       customAvatarDataUrl: 'data:image/png;base64,abc',
-      score: 3200,
-      sectorsCleared: 5,
-      shards: 15,
+      score: 4200,
+      sectorsCleared: 8,
+      shards: 24,
       deathsDelta: 0,
       bestTimeMs: 39100,
       rank: 'S',
@@ -89,7 +89,7 @@ describe('ProfileManager, Pixelify, and LeaderboardManager', () => {
     const top = lb.getSorted('score');
     expect(top[0].name).toBe('ARIJIT');
     expect(top[0].isPlayer).toBe(true);
-    expect(top[0].score).toBe(3200);
+    expect(top[0].score).toBe(4200);
 
     lb.syncIdentity({
       name: 'CYBER_KING',

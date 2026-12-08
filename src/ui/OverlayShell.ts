@@ -301,7 +301,11 @@ export function mountModal(
 
   const kb = game?.input.keyboard;
   const prevEnabled = kb ? kb.enabled : true;
-  if (kb) kb.enabled = false;
+  const prevPreventDefault = kb ? kb.preventDefault : true;
+  if (kb) {
+    kb.enabled = false;
+    kb.preventDefault = false;
+  }
 
   const backdrop = document.createElement('div');
   backdrop.className = 'dcd-backdrop';
@@ -322,7 +326,10 @@ export function mountModal(
     window.removeEventListener('keydown', onKeyDown, true);
     backdrop.remove();
     activeOverlay = null;
-    if (kb) kb.enabled = prevEnabled;
+    if (kb) {
+      kb.enabled = prevEnabled;
+      kb.preventDefault = prevPreventDefault;
+    }
     onClosed?.();
   };
 

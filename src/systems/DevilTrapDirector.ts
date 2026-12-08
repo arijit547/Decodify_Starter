@@ -47,7 +47,10 @@ const TRAP_COUNTS: Record<string, number> = {
   '1-3': 6,
   '2-1': 7,
   '2-2': 9,
-  'ai-vault': 6,
+  '2-3': 11,
+  '3-1': 13,
+  '3-2': 15,
+  'ai-vault': 10,
 };
 
 const CHAOS_MULTIPLIER: Record<TrapChaos, number> = {
@@ -163,7 +166,7 @@ export function planDevilTraps(
   const usedCols: number[] = [];
   let hasFakeDoor = false;
   let pitCount = 0;
-  const maxPits = chaos === 'insane' ? 3 : 2;
+  const maxPits = chaos === 'insane' ? 4 : width >= 100 ? 3 : 2;
 
   // First guarantee at least 1 signature splitting ground pit whenever the map has a clean flat floor!
   for (const cand of candidates) {

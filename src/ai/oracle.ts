@@ -91,8 +91,8 @@ export function checkPlayabilityHeuristics(level: LevelDef): string[] {
   const height = level.map.length;
   const width = level.map[0]?.length ?? 0;
 
-  if (width < 32 || width > 64) {
-    issues.push(`map width ${width} must be between 32 and 64 tiles`);
+  if (width < 32 || width > 120) {
+    issues.push(`map width ${width} must be between 32 and 120 tiles`);
   }
   if (height < 13 || height > 20) {
     issues.push(`map height ${height} must be between 13 and 20 tiles`);

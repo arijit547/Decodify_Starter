@@ -75,7 +75,7 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    const hero = this.add.sprite(centerX, 286, PLAYER_SPEC.texture, 0).setScale(3.2);
+    const hero = this.add.sprite(centerX, 284, PLAYER_SPEC.texture, 0).setScale(2.35);
     hero.play('player-run');
     this.tweens.add({
       targets: hero,
@@ -121,7 +121,7 @@ export class TitleScene extends Phaser.Scene {
       .text(
         centerX,
         GAME.HEIGHT - 28,
-        'Decode December 2026  ·  5 Sectors + AI Level Forge  ·  R twice resets save',
+        'Decode December 2026  ·  8 Sectors + AI Level Forge  ·  R twice resets save',
         {
           fontFamily: GAME.MONO,
           fontSize: '12px',

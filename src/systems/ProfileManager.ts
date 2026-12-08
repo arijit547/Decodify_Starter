@@ -10,8 +10,12 @@ export interface BuiltInAvatarDef {
   id: BuiltInAvatarId;
   name: string;
   tagline: string;
+  skin: string;
+  hair: string;
   body: string;
   bodyDark: string;
+  pants: string;
+  shoes: string;
   scarf: string;
   visor: string;
   eye: string;
@@ -22,10 +26,14 @@ export interface BuiltInAvatarDef {
 export const BUILT_IN_AVATARS: readonly BuiltInAvatarDef[] = [
   {
     id: 'packet',
-    name: 'Packet Bit',
-    tagline: 'Original Cyber Runner',
-    body: '#f7a83c',
-    bodyDark: '#d9842a',
+    name: 'Cyber Alex',
+    tagline: 'Street Runner',
+    skin: '#f6c7a0',
+    hair: '#1e293b',
+    body: '#f97316',
+    bodyDark: '#c2410c',
+    pants: '#1e3a5f',
+    shoes: '#22d3ee',
     scarf: '#ef476f',
     visor: '#0f1c2e',
     eye: '#36e6ff',
@@ -34,11 +42,15 @@ export const BUILT_IN_AVATARS: readonly BuiltInAvatarDef[] = [
   },
   {
     id: 'devil',
-    name: 'Crimson Devil',
-    tagline: 'Trap Master',
+    name: 'Crimson Kai',
+    tagline: 'Trap Daredevil',
+    skin: '#f2be94',
+    hair: '#be123c',
     body: '#e11d48',
-    bodyDark: '#9f1239',
-    scarf: '#1e1b4b',
+    bodyDark: '#881337',
+    pants: '#18181b',
+    shoes: '#fb7185',
+    scarf: '#fde047',
     visor: '#140812',
     eye: '#fde047',
     accent: '#fb7185',
@@ -46,11 +58,15 @@ export const BUILT_IN_AVATARS: readonly BuiltInAvatarDef[] = [
   },
   {
     id: 'solar',
-    name: 'Solar Hacker',
-    tagline: 'Speedrun Gold',
-    body: '#eab308',
-    bodyDark: '#ca8a04',
-    scarf: '#0284c7',
+    name: 'Solar Leo',
+    tagline: 'Gold Speedster',
+    skin: '#e7ab7c',
+    hair: '#facc15',
+    body: '#0284c7',
+    bodyDark: '#0369a1',
+    pants: '#0f172a',
+    shoes: '#ffd166',
+    scarf: '#ffd166',
     visor: '#1c1917',
     eye: '#fef08a',
     accent: '#ffd166',
@@ -58,10 +74,14 @@ export const BUILT_IN_AVATARS: readonly BuiltInAvatarDef[] = [
   },
   {
     id: 'phantom',
-    name: 'Phantom Glitch',
-    tagline: 'Neon Ghost',
-    body: '#8b5cf6',
-    bodyDark: '#6d28d9',
+    name: 'Neon Aria',
+    tagline: 'Cyber Phantom',
+    skin: '#f7d2b5',
+    hair: '#a855f7',
+    body: '#7c3aed',
+    bodyDark: '#5b21b6',
+    pants: '#1e1b4b',
+    shoes: '#f472b6',
     scarf: '#ec4899',
     visor: '#130c29',
     eye: '#f0abfc',
@@ -70,10 +90,14 @@ export const BUILT_IN_AVATARS: readonly BuiltInAvatarDef[] = [
   },
   {
     id: 'emerald',
-    name: 'Emerald Bot',
-    tagline: 'Kernel Droid',
+    name: 'Tech Sam',
+    tagline: 'Kernel Engineer',
+    skin: '#d99b6c',
+    hair: '#064e3b',
     body: '#10b981',
     bodyDark: '#047857',
+    pants: '#1f2937',
+    shoes: '#34d399',
     scarf: '#f59e0b',
     visor: '#06201a',
     eye: '#6ee7b7',
@@ -82,10 +106,14 @@ export const BUILT_IN_AVATARS: readonly BuiltInAvatarDef[] = [
   },
   {
     id: 'shadow',
-    name: 'Shadow Ninja',
-    tagline: 'Stealth Dash',
+    name: 'Shinobi Ren',
+    tagline: 'Shadow Ninja',
+    skin: '#f1c29b',
+    hair: '#090d16',
     body: '#334155',
-    bodyDark: '#1e293b',
+    bodyDark: '#0f172a',
+    pants: '#0f172a',
+    shoes: '#ef4444',
     scarf: '#ef4444',
     visor: '#020617',
     eye: '#38bdf8',

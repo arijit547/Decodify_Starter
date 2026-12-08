@@ -14,6 +14,7 @@ import {
 import { mountModal } from '@/ui/OverlayShell';
 import {
   drawStyledHeroSheet,
+  HERO_SPRITE_SIZE,
   loadImageFromDataUrl,
   pixelifyImageElement,
   readFileAsImage,
@@ -131,6 +132,13 @@ export function openProfileModal(game?: Phaser.Game, onSaved?: () => void): void
       const saveBtn = modal.querySelector<HTMLButtonElement>('#dcd-save-btn')!;
 
       nameInput.value = draftName;
+      // Stop propagation so Phaser never intercepts keys while typing a custom name
+      for (const evt of ['keydown', 'keyup', 'keypress'] as const) {
+        nameInput.addEventListener(evt, (e) => {
+          if (e.key !== 'Escape') e.stopPropagation();
+        });
+      }
+      setTimeout(() => nameInput.focus(), 30);
 
       const renderHeroPreview = async () => {
         const ctx = previewCanvas.getContext('2d');
@@ -146,8 +154,8 @@ export function openProfileModal(game?: Phaser.Game, onSaved?: () => void): void
         }
 
         const sheet = document.createElement('canvas');
-        sheet.width = 256;
-        sheet.height = 32;
+        sheet.width = HERO_SPRITE_SIZE * 8;
+        sheet.height = HERO_SPRITE_SIZE;
         const sctx = sheet.getContext('2d');
         if (!sctx) return;
 
@@ -173,7 +181,7 @@ export function openProfileModal(game?: Phaser.Game, onSaved?: () => void): void
         ctx.fillStyle = '#071226';
         ctx.fillRect(0, 0, 96, 96);
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(sheet, 0, 0, 32, 32, 8, 8, 80, 80);
+        ctx.drawImage(sheet, 0, 0, HERO_SPRITE_SIZE, HERO_SPRITE_SIZE, 4, 4, 88, 88);
 
         previewTag.textContent =
           draftMode === 'custom'

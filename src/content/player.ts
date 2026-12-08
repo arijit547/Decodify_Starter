@@ -18,7 +18,7 @@ export interface PlayerSpec {
 
 export const PLAYER_SPEC: PlayerSpec = {
   texture: 'hero',
-  body: { width: 16, height: 24, offsetX: 8, offsetY: 5 },
+  body: { width: 18, height: 36, offsetX: 15, offsetY: 10 },
   anims: {
     idle: [0],
     run: [1, 2, 3, 4],
