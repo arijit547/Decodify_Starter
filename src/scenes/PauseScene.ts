@@ -1,14 +1,18 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { synth } from '@/core/synth';
+import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { Button } from '@/ui/Button';
 
-/** Pause overlay. Runs above the frozen game scene. */
+/** High-contrast cyber pause modal running above the frozen GameScene. */
 export class PauseScene extends Phaser.Scene {
   private levelId = '1-1';
-  private muteLabel!: Phaser.GameObjects.Text;
+  private soundBtn!: Button;
+  private buttons: Button[] = [];
+  private actions: Array<() => void> = [];
+  private selected = 0;
 
   constructor() {
     super(SCENES.PAUSE);
@@ -16,48 +20,108 @@ export class PauseScene extends Phaser.Scene {
 
   create(data: { levelId?: string }): void {
     this.levelId = data.levelId ?? '1-1';
+    this.buttons = [];
+    this.actions = [];
+    this.selected = 0;
     input.clearTransient();
 
+    const cx = GAME.WIDTH / 2;
+    const cy = GAME.HEIGHT / 2;
+    const level = getLevel(this.levelId);
+
+    // Backdrop dim veil (strictly below DEPTH.overlay so buttons stay luminous)
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.76)
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x050914, 0.78)
       .setOrigin(0)
       .setScrollFactor(0)
+      .setDepth(DEPTH.overlay - 3);
+
+    // Centered OLED Cyber Modal Card
+    const cardW = 410;
+    const cardH = 408;
+    const card = this.add
+      .rectangle(cx, cy, cardW, cardH, 0x0b1526, 0.97)
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay - 2);
+    card.setStrokeStyle(2.5, 0x22d3ee, 0.92);
+
+    // Luminous top accent bar
+    this.add
+      .rectangle(cx, cy - cardH / 2 + 4, cardW - 6, 5, 0x22d3ee, 1)
+      .setOrigin(0.5)
       .setDepth(DEPTH.overlay - 1);
 
     this.add
-      .text(GAME.WIDTH / 2, 108, 'PAUSED', {
+      .text(cx, cy - 156, 'SYSTEM PAUSED', {
         fontFamily: GAME.FONT,
-        fontSize: '50px',
+        fontSize: '36px',
         fontStyle: 'bold',
         color: '#ffffff',
-        stroke: '#0b1220',
-        strokeThickness: 8,
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.overlay);
-
-    new Button(this, GAME.WIDTH / 2, 204, 'Resume', {
-      primary: true,
-      onClick: () => this.resume(),
-    });
-    new Button(this, GAME.WIDTH / 2, 264, 'Restart sector', { onClick: () => this.restart() });
-    new Button(this, GAME.WIDTH / 2, 324, 'Toggle Sound [M]', { onClick: () => this.toggleAudio() });
-    new Button(this, GAME.WIDTH / 2, 384, 'Quit to sector select', { onClick: () => this.quit() });
-
-    this.muteLabel = this.add
-      .text(GAME.WIDTH / 2, 442, synth.muted ? 'Audio: MUTED' : 'Audio: ON (Web Audio Synth)', {
-        fontFamily: GAME.MONO,
-        fontSize: '13px',
-        color: synth.muted ? '#ffb4b4' : '#7ef2d0',
+        stroke: '#04121f',
+        strokeThickness: 6,
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
     this.add
-      .text(GAME.WIDTH / 2, 474, 'ESC / P  resume      R  restart      M  mute      Q  quit', {
+      .text(cx, cy - 118, `${this.levelId.toUpperCase()}  ·  ${level?.name ?? 'Active Sector'}`, {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
-        color: '#c9d6e8',
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#67e8f9',
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
+
+    const btnW = 330;
+    const btnH = 48;
+
+    const resumeBtn = new Button(this, cx, cy - 58, '▶  RESUME', {
+      width: btnW,
+      height: btnH,
+      variant: 'primary',
+      hotkey: 'ESC',
+      onClick: () => this.resume(),
+    });
+
+    const restartBtn = new Button(this, cx, cy + 6, '↻  RESTART SECTOR', {
+      width: btnW,
+      height: btnH,
+      variant: 'secondary',
+      hotkey: 'R',
+      onClick: () => this.restart(),
+    });
+
+    this.soundBtn = new Button(this, cx, cy + 70, this.soundLabel(), {
+      width: btnW,
+      height: btnH,
+      variant: synth.muted ? 'secondary' : 'success',
+      hotkey: 'M',
+      onClick: () => this.toggleAudio(),
+    });
+
+    const quitBtn = new Button(this, cx, cy + 134, '✕  QUIT TO DASHBOARD', {
+      width: btnW,
+      height: btnH,
+      variant: 'danger',
+      hotkey: 'Q',
+      onClick: () => this.quit(),
+    });
+
+    this.buttons = [resumeBtn, restartBtn, this.soundBtn, quitBtn];
+    this.actions = [
+      () => this.resume(),
+      () => this.restart(),
+      () => this.toggleAudio(),
+      () => this.quit(),
+    ];
+    this.updateSelection(0);
+
+    this.add
+      .text(cx, cy + 184, '↑/↓  select    ENTER  confirm    P  resume', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        color: '#94b8db',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
@@ -67,13 +131,31 @@ export class PauseScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-R', () => this.restart());
     this.input.keyboard?.on('keydown-M', () => this.toggleAudio());
     this.input.keyboard?.on('keydown-Q', () => this.quit());
+    this.input.keyboard?.on('keydown-UP', () => this.moveSelection(-1));
+    this.input.keyboard?.on('keydown-W', () => this.moveSelection(-1));
+    this.input.keyboard?.on('keydown-DOWN', () => this.moveSelection(1));
+    this.input.keyboard?.on('keydown-S', () => this.moveSelection(1));
+    this.input.keyboard?.on('keydown-ENTER', () => this.actions[this.selected]?.());
+  }
+
+  private soundLabel(): string {
+    return synth.muted ? '♪  SOUND: MUTED' : '♪  SOUND: ON';
+  }
+
+  private moveSelection(delta: number): void {
+    synth.play('ui');
+    this.updateSelection(this.selected + delta);
+  }
+
+  private updateSelection(index: number): void {
+    this.selected = (index + this.buttons.length) % this.buttons.length;
+    this.buttons.forEach((btn, i) => btn.setSelected(i === this.selected));
   }
 
   private toggleAudio(): void {
     synth.toggleMute();
-    this.muteLabel
-      .setText(synth.muted ? 'Audio: MUTED' : 'Audio: ON (Web Audio Synth)')
-      .setColor(synth.muted ? '#ffb4b4' : '#7ef2d0');
+    this.soundBtn.setLabel(this.soundLabel());
+    this.soundBtn.setVariant(synth.muted ? 'secondary' : 'success');
   }
 
   private resume(): void {

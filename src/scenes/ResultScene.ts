@@ -50,14 +50,14 @@ export class ResultScene extends Phaser.Scene {
     const next = isAiVault ? undefined : nextLevel(data.levelId);
     const best = save.bestFor(data.levelId);
     const rankInfo = complete && data.rank ? RANK_THEME[data.rank] : null;
-    const accentHex = complete ? (rankInfo?.hex ?? 0x7ef2d0) : 0xff5c7a;
-    const accentCss = complete ? (rankInfo?.css ?? '#7ef2d0') : '#ff8a9e';
+    const accentHex = complete ? (rankInfo?.hex ?? 0x7ef2d0) : 0xf43f5e;
+    const accentCss = complete ? (rankInfo?.css ?? '#7ef2d0') : '#fb7185';
 
     createBackground(this, resolveTheme(complete ? 'cyber' : 'core'), GAME.WIDTH);
 
-    // Subtle dark veil over parallax backdrop
+    // Subtle dark veil over parallax backdrop (strictly below DEPTH.overlay)
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x070d19, 0.72)
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x060c18, 0.72)
       .setOrigin(0)
       .setDepth(DEPTH.overlay - 3);
 
@@ -68,7 +68,7 @@ export class ResultScene extends Phaser.Scene {
         fontSize: '38px',
         fontStyle: 'bold',
         color: accentCss,
-        stroke: '#070d19',
+        stroke: '#060c18',
         strokeThickness: 8,
       })
       .setOrigin(0.5)
@@ -81,7 +81,8 @@ export class ResultScene extends Phaser.Scene {
       .text(GAME.WIDTH / 2, 96, sectorSubtitle, {
         fontFamily: GAME.MONO,
         fontSize: '14px',
-        color: '#d8e8ff',
+        fontStyle: 'bold',
+        color: '#e2eeff',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
@@ -89,18 +90,18 @@ export class ResultScene extends Phaser.Scene {
     // --- Center Cyber Report Card ---
     const cardX = GAME.WIDTH / 2;
     const cardY = 248;
-    const cardW = 640;
+    const cardW = 656;
     const cardH = 248;
 
     const panel = this.add
-      .rectangle(cardX, cardY, cardW, cardH, 0x0c1628, 0.94)
+      .rectangle(cardX, cardY, cardW, cardH, 0x0b1526, 0.96)
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay - 2);
-    panel.setStrokeStyle(2.5, accentHex, 0.85);
+    panel.setStrokeStyle(2.5, accentHex, 0.9);
 
     // Top accent bar inside panel
     this.add
-      .rectangle(cardX, cardY - cardH / 2 + 4, cardW - 6, 5, accentHex, 0.95)
+      .rectangle(cardX, cardY - cardH / 2 + 4, cardW - 6, 5, accentHex, 0.98)
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay - 1);
 
@@ -113,7 +114,7 @@ export class ResultScene extends Phaser.Scene {
           fontFamily: GAME.MONO,
           fontSize: '11px',
           fontStyle: 'bold',
-          color: '#0b1220',
+          color: '#06101f',
           backgroundColor: '#ffd166',
           padding: { x: 8, y: 3 },
         })
@@ -129,7 +130,7 @@ export class ResultScene extends Phaser.Scene {
       .text(leftX, topY + 30, 'CIPHER SHARDS', {
         fontFamily: GAME.MONO,
         fontSize: '11px',
-        color: '#7f9bc0',
+        color: '#8cb3dc',
       })
       .setOrigin(0, 0)
       .setDepth(DEPTH.overlay);
@@ -139,7 +140,7 @@ export class ResultScene extends Phaser.Scene {
         fontFamily: GAME.MONO,
         fontSize: '18px',
         fontStyle: 'bold',
-        color: '#00f5d4',
+        color: '#22f5d4',
       })
       .setOrigin(0, 0)
       .setDepth(DEPTH.overlay);
@@ -148,6 +149,7 @@ export class ResultScene extends Phaser.Scene {
       .text(leftX, topY + 86, 'SCORE        0 pts', {
         fontFamily: GAME.MONO,
         fontSize: '16px',
+        fontStyle: 'bold',
         color: '#ffffff',
       })
       .setOrigin(0, 0)
@@ -177,7 +179,7 @@ export class ResultScene extends Phaser.Scene {
       .text(leftX, topY + 114, rows.join('\n'), {
         fontFamily: GAME.MONO,
         fontSize: '15px',
-        color: '#c9dcf5',
+        color: '#d8e9ff',
         lineSpacing: 8,
       })
       .setOrigin(0, 0)
@@ -192,7 +194,7 @@ export class ResultScene extends Phaser.Scene {
           {
             fontFamily: GAME.MONO,
             fontSize: '12px',
-            color: '#8ba3c7',
+            color: '#9fc2e6',
           },
         )
         .setOrigin(0, 0.5)
@@ -200,17 +202,17 @@ export class ResultScene extends Phaser.Scene {
     }
 
     // --- Right Column: Animated Rank Medallion ---
-    const badgeX = cardX + cardW / 2 - 120;
+    const badgeX = cardX + cardW / 2 - 122;
     const badgeY = cardY - 4;
 
     const ringOuter = this.add
-      .circle(badgeX, badgeY, 68, accentHex, 0.12)
-      .setStrokeStyle(3, accentHex, 0.9)
+      .circle(badgeX, badgeY, 68, accentHex, 0.14)
+      .setStrokeStyle(3, accentHex, 0.95)
       .setDepth(DEPTH.overlay);
 
     const ringInner = this.add
-      .circle(badgeX, badgeY, 54, 0x091120, 0.95)
-      .setStrokeStyle(1.5, accentHex, 0.45)
+      .circle(badgeX, badgeY, 54, 0x091120, 0.96)
+      .setStrokeStyle(1.5, accentHex, 0.5)
       .setDepth(DEPTH.overlay);
 
     const emblemText = this.add
@@ -227,7 +229,8 @@ export class ResultScene extends Phaser.Scene {
       .text(badgeX, badgeY + 86, complete ? 'DECRYPTION RANK' : 'RETRY SECTOR', {
         fontFamily: GAME.MONO,
         fontSize: '11px',
-        color: '#9fb4cc',
+        fontStyle: 'bold',
+        color: '#b4cbe5',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
@@ -265,42 +268,75 @@ export class ResultScene extends Phaser.Scene {
       this.time.delayedCall(900, () => burst.destroy());
     }
 
-    // --- Bottom Action Buttons (Clean Horizontal Row) ---
-    const btnY = 432;
+    // --- Bottom High-Contrast Action Buttons ---
+    const btnY = 434;
     if (isAiVault) {
-      new Button(this, GAME.WIDTH / 2 - 145, btnY, '⚡ Forge New Vault [G]', {
-        width: 260,
-        primary: true,
+      new Button(this, GAME.WIDTH / 2 - 150, btnY, '◆  FORGE NEW VAULT', {
+        width: 280,
+        height: 50,
+        variant: 'accent',
+        hotkey: 'G',
         onClick: () => void this.forgeNextVault(),
       });
-      new Button(this, GAME.WIDTH / 2 + 145, btnY, 'Dashboard [ESC]', {
-        width: 230,
+      new Button(this, GAME.WIDTH / 2 + 150, btnY, '◈  DASHBOARD', {
+        width: 240,
+        height: 50,
+        variant: 'secondary',
+        hotkey: 'ESC',
         onClick: () => this.toSelect(),
       });
     } else if (complete && next) {
-      new Button(this, GAME.WIDTH / 2 - 195, btnY, `Next: ${next.name}`, {
-        width: 240,
-        primary: true,
+      new Button(this, GAME.WIDTH / 2 - 196, btnY, `▶  NEXT: ${next.name}`, {
+        width: 290,
+        height: 50,
+        variant: 'primary',
+        hotkey: 'ENTER',
+        fontSize: '16px',
         onClick: () => this.startNext(next.id),
       });
-      new Button(this, GAME.WIDTH / 2 + 45, btnY, 'Retry [R]', {
+      new Button(this, GAME.WIDTH / 2 + 52, btnY, '↻  RETRY', {
         width: 170,
+        height: 50,
+        variant: 'secondary',
+        hotkey: 'R',
+        fontSize: '16px',
         onClick: () => this.retry(),
       });
-      new Button(this, GAME.WIDTH / 2 + 235, btnY, 'Dashboard', {
-        width: 170,
+      new Button(this, GAME.WIDTH / 2 + 248, btnY, '◈  DASHBOARD', {
+        width: 192,
+        height: 50,
+        variant: 'accent',
+        hotkey: 'ESC',
+        fontSize: '15px',
         onClick: () => this.toSelect(),
       });
     } else {
-      new Button(this, GAME.WIDTH / 2 - 125, btnY, complete ? 'Dashboard' : 'Try Again [R]', {
-        width: 220,
-        primary: true,
-        onClick: () => (complete ? this.toSelect() : this.retry()),
-      });
-      new Button(this, GAME.WIDTH / 2 + 125, btnY, complete ? 'Retry Sector [R]' : 'Dashboard', {
-        width: 220,
-        onClick: () => (complete ? this.retry() : this.toSelect()),
-      });
+      new Button(
+        this,
+        GAME.WIDTH / 2 - 138,
+        btnY,
+        complete ? '◈  DASHBOARD' : '↻  TRY AGAIN',
+        {
+          width: 248,
+          height: 50,
+          variant: 'primary',
+          hotkey: complete ? 'ENTER' : 'R',
+          onClick: () => (complete ? this.toSelect() : this.retry()),
+        },
+      );
+      new Button(
+        this,
+        GAME.WIDTH / 2 + 138,
+        btnY,
+        complete ? '↻  RETRY SECTOR' : '◈  DASHBOARD',
+        {
+          width: 248,
+          height: 50,
+          variant: 'secondary',
+          hotkey: complete ? 'R' : 'ESC',
+          onClick: () => (complete ? this.retry() : this.toSelect()),
+        },
+      );
     }
 
     this.add
@@ -312,7 +348,7 @@ export class ResultScene extends Phaser.Scene {
           : isAiVault
             ? 'G  forge new vault      R  retry      ENTER / ESC  dashboard'
             : 'ENTER / ESC  dashboard      R  retry',
-        { fontFamily: GAME.MONO, fontSize: '12px', color: '#9fb4cc' },
+        { fontFamily: GAME.MONO, fontSize: '12px', color: '#b4cbe5' },
       )
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);

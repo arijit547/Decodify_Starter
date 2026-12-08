@@ -19,7 +19,8 @@ function formatTimer(ms: number): string {
 
 /**
  * Parallel HUD scene displaying Coins, Score, Cipher Shards, live Binary Polarity,
- * speedrun timer, AI mode badge, Lives, Mute toggle, and Pause trigger.
+ * speedrun timer, AI mode badge, Devil Trap seed badge, Lives, and high-contrast
+ * Mute & Pause pill controls.
  */
 export class HudScene extends Phaser.Scene {
   private coinsText!: Phaser.GameObjects.Text;
@@ -30,7 +31,8 @@ export class HudScene extends Phaser.Scene {
   private aiBadge!: Phaser.GameObjects.Text;
   private devilBadge!: Phaser.GameObjects.Text;
   private livesText!: Phaser.GameObjects.Text;
-  private muteBtn!: Phaser.GameObjects.Text;
+  private muteBg!: Phaser.GameObjects.Rectangle;
+  private muteLabel!: Phaser.GameObjects.Text;
   private toast!: Phaser.GameObjects.Text;
   private toastTimer?: Phaser.Time.TimerEvent;
   private touch?: TouchControls;
@@ -45,31 +47,52 @@ export class HudScene extends Phaser.Scene {
     this.levelId = data.levelId ?? gameState.currentLevelId;
     const level = getLevel(this.levelId);
 
+    // Top OLED HUD bar + luminous hairline border
     this.add
-      .rectangle(0, 0, GAME.WIDTH, 54, 0x0b1220, 0.62)
+      .rectangle(0, 0, GAME.WIDTH, 54, 0x071020, 0.82)
+      .setOrigin(0)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.hud - 1);
+    this.add
+      .rectangle(0, 54, GAME.WIDTH, 1.5, 0x38bdf8, 0.45)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
 
-    this.add.image(24, 27, TEX.coin).setScrollFactor(0).setDepth(DEPTH.hud);
+    this.add.image(22, 27, TEX.coin).setScrollFactor(0).setDepth(DEPTH.hud);
 
     this.coinsText = this.add
-      .text(42, 27, '', { fontFamily: GAME.FONT, fontSize: '17px', color: '#ffe9a8' })
+      .text(38, 27, '', {
+        fontFamily: GAME.FONT,
+        fontSize: '17px',
+        fontStyle: 'bold',
+        color: '#ffe9a8',
+      })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
     this.shardsText = this.add
-      .text(92, 27, '', { fontFamily: GAME.MONO, fontSize: '14px', color: '#00f5d4' })
+      .text(84, 27, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#22f5d4',
+      })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
     this.scoreText = this.add
-      .text(168, 27, '', { fontFamily: GAME.MONO, fontSize: '13px', color: '#dbe7ff' })
+      .text(158, 27, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#e2eeff',
+      })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
     this.add
-      .text(GAME.WIDTH / 2, 12, level?.name ?? '', {
+      .text(GAME.WIDTH / 2 - 22, 11, level?.name ?? '', {
         fontFamily: GAME.FONT,
         fontSize: '16px',
         fontStyle: 'bold',
@@ -77,66 +100,112 @@ export class HudScene extends Phaser.Scene {
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.hud)
-      .setShadow(0, 2, '#00000088', 3);
+      .setShadow(0, 2, '#00000099', 3);
 
     this.timerText = this.add
-      .text(GAME.WIDTH / 2, 34, '00:00.0', {
+      .text(GAME.WIDTH / 2 - 22, 33, '00:00.0', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
-        color: '#9fb4cc',
+        color: '#93c5fd',
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.hud);
 
     this.phasePill = this.add
-      .text(GAME.WIDTH - 208, 27, '[0] CYAN', {
+      .text(GAME.WIDTH - 294, 27, '[0] CYAN', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         fontStyle: 'bold',
-        color: '#0b1220',
-        backgroundColor: '#36e6ff',
-        padding: { x: 8, y: 4 },
+        color: '#04121f',
+        backgroundColor: '#22d3ee',
+        padding: { x: 9, y: 4 },
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud);
 
     this.livesText = this.add
-      .text(GAME.WIDTH - 96, 27, '', { fontFamily: GAME.FONT, fontSize: '19px', color: '#ff8ba5' })
+      .text(GAME.WIDTH - 178, 27, '', {
+        fontFamily: GAME.FONT,
+        fontSize: '19px',
+        color: '#fb7185',
+      })
       .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud);
 
-    this.muteBtn = this.add
-      .text(GAME.WIDTH - 62, 27, synth.muted ? 'M:OFF' : 'M:ON', {
+    // High-contrast Mute pill button
+    this.muteBg = this.add
+      .rectangle(GAME.WIDTH - 130, 27, 74, 30, synth.muted ? 0x475569 : 0x059669, 1)
+      .setOrigin(0.5)
+      .setStrokeStyle(1.5, synth.muted ? 0x94a3b8 : 0x6ee7b7, 0.95)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.hud)
+      .setInteractive({ useHandCursor: true });
+
+    this.muteLabel = this.add
+      .text(GAME.WIDTH - 130, 27, synth.muted ? 'SFX OFF' : 'SFX ON', {
         fontFamily: GAME.MONO,
         fontSize: '11px',
-        color: synth.muted ? '#94a3b8' : '#7ef2d0',
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.hud)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => {
-        synth.toggleMute();
-        this.refreshMuteLabel();
-      });
-
-    this.add
-      .text(GAME.WIDTH - 24, 27, '❚❚', {
-        fontFamily: GAME.MONO,
-        fontSize: '16px',
+        fontStyle: 'bold',
         color: '#ffffff',
       })
       .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.hud + 1);
+
+    this.muteBg
+      .on('pointerover', () => {
+        this.muteBg.setFillStyle(synth.muted ? 0x64748b : 0x10b981, 1);
+      })
+      .on('pointerout', () => {
+        this.muteBg.setFillStyle(synth.muted ? 0x475569 : 0x059669, 1);
+      })
+      .on('pointerdown', () => {
+        synth.toggleMute();
+        this.refreshMuteButton();
+      });
+
+    // High-contrast Pause pill button
+    const pauseBg = this.add
+      .rectangle(GAME.WIDTH - 48, 27, 76, 30, 0x06b6d4, 1)
+      .setOrigin(0.5)
+      .setStrokeStyle(1.5, 0xa5f3fc, 0.95)
+      .setScrollFactor(0)
       .setDepth(DEPTH.hud)
-      .setInteractive({ useHandCursor: true })
-      .on('pointerdown', () => this.pauseGame());
+      .setInteractive({ useHandCursor: true });
+
+    this.add
+      .text(GAME.WIDTH - 48, 27, 'II PAUSE', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#04121f',
+      })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.hud + 1);
+
+    pauseBg
+      .on('pointerover', () => {
+        pauseBg.setFillStyle(0x22d3ee, 1);
+        pauseBg.setStrokeStyle(2, 0xffffff, 1);
+      })
+      .on('pointerout', () => {
+        pauseBg.setFillStyle(0x06b6d4, 1);
+        pauseBg.setStrokeStyle(1.5, 0xa5f3fc, 0.95);
+      })
+      .on('pointerdown', () => {
+        synth.play('ui');
+        this.pauseGame();
+      });
 
     const aiStatus = getAiStatus();
     this.aiBadge = this.add
-      .text(14, 62, this.levelId === 'ai-vault' ? aiStatus.label : '', {
+      .text(14, 64, this.levelId === 'ai-vault' ? aiStatus.label : '', {
         fontFamily: GAME.MONO,
         fontSize: '11px',
-        color: aiStatus.mode === 'online' ? '#7ef2d0' : '#ffd166',
-        backgroundColor: '#0b1220cc',
+        fontStyle: 'bold',
+        color: aiStatus.mode === 'online' ? '#6ee7b7' : '#ffd166',
+        backgroundColor: '#091528e6',
         padding: { x: 8, y: 4 },
       })
       .setOrigin(0, 0)
@@ -145,15 +214,16 @@ export class HudScene extends Phaser.Scene {
 
     const initialDevilText =
       data.devilSeed && data.devilCount !== undefined
-        ? `😈 DEVIL #${data.devilSeed} · ${data.devilCount} RANDOM TRAPS`
-        : '😈 DEVIL TRAPS: RANDOM';
+        ? `▲ DEVIL #${data.devilSeed} · ${data.devilCount} RANDOM TRAPS`
+        : '▲ DEVIL TRAPS: RANDOM';
     this.devilBadge = this.add
-      .text(GAME.WIDTH - 14, 62, initialDevilText, {
+      .text(GAME.WIDTH - 14, 64, initialDevilText, {
         fontFamily: GAME.MONO,
         fontSize: '11px',
-        color: '#ff8fd0',
-        backgroundColor: '#1b0b22cc',
-        padding: { x: 8, y: 4 },
+        fontStyle: 'bold',
+        color: '#fda4af',
+        backgroundColor: '#3b0a26e6',
+        padding: { x: 9, y: 4 },
       })
       .setOrigin(1, 0)
       .setDepth(DEPTH.hud);
@@ -162,8 +232,8 @@ export class HudScene extends Phaser.Scene {
       .text(GAME.WIDTH / 2, GAME.HEIGHT - 14, '', {
         fontFamily: GAME.MONO,
         fontSize: '13px',
-        color: '#e8f4ff',
-        backgroundColor: '#081120e6',
+        color: '#f0f7ff',
+        backgroundColor: '#071326f0',
         padding: { x: 14, y: 6 },
         align: 'center',
         wordWrap: { width: 780 },
@@ -184,18 +254,18 @@ export class HudScene extends Phaser.Scene {
         if (this.levelId !== 'ai-vault') return;
         this.aiBadge
           .setText(label)
-          .setColor(mode === 'online' ? '#7ef2d0' : '#ffd166')
+          .setColor(mode === 'online' ? '#6ee7b7' : '#ffd166')
           .setVisible(true);
       }),
       bus.on('devil:run', ({ seed, count }) => {
-        this.devilBadge.setText(`😈 DEVIL #${seed} · ${count} RANDOM TRAPS`);
+        this.devilBadge.setText(`▲ DEVIL #${seed} · ${count} RANDOM TRAPS`);
       }),
       bus.on('toast', ({ text }) => {
         if (text) this.showToast(text);
       }),
     );
 
-    this.input.keyboard?.on('keydown-M', () => this.refreshMuteLabel());
+    this.input.keyboard?.on('keydown-M', () => this.refreshMuteButton());
 
     if (level?.hint) {
       this.time.delayedCall(350, () => this.showToast(level.hint ?? ''));
@@ -230,16 +300,17 @@ export class HudScene extends Phaser.Scene {
 
   private refreshPhase(bit: 0 | 1): void {
     if (bit === 0) {
-      this.phasePill.setText('[0] CYAN').setBackgroundColor('#36e6ff').setColor('#0b1220');
+      this.phasePill.setText('[0] CYAN').setBackgroundColor('#22d3ee').setColor('#04121f');
     } else {
-      this.phasePill.setText('[1] MAGENTA').setBackgroundColor('#ff5ca8').setColor('#ffffff');
+      this.phasePill.setText('[1] MAGENTA').setBackgroundColor('#f43f8e').setColor('#ffffff');
     }
   }
 
-  private refreshMuteLabel(): void {
-    this.muteBtn
-      .setText(synth.muted ? 'M:OFF' : 'M:ON')
-      .setColor(synth.muted ? '#94a3b8' : '#7ef2d0');
+  private refreshMuteButton(): void {
+    this.muteBg
+      .setFillStyle(synth.muted ? 0x475569 : 0x059669, 1)
+      .setStrokeStyle(1.5, synth.muted ? 0x94a3b8 : 0x6ee7b7, 0.95);
+    this.muteLabel.setText(synth.muted ? 'SFX OFF' : 'SFX ON');
   }
 
   private showToast(text: string): void {
