@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { KNOWN_ENTITY_TYPES } from '@/content/catalog';
+import { WORLDS } from '@/levels/worlds';
 import { validateLevel } from '@/utils/validateLevel';
 
 function level(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -67,5 +69,32 @@ describe('validateLevel', () => {
   it('rejects an empty map', () => {
     const { errors } = validateLevel(level({ map: [] }));
     expect(errors.join('\n')).toContain('non-empty');
+  });
+});
+
+describe('Decodify 2-world campaign levels', () => {
+  it('registers 5 ordered stages across 2 worlds starting with 1-1 and 1-2', () => {
+    const levels = WORLDS.flatMap((w) => w.levels);
+    expect(WORLDS.length).toBe(2);
+    expect(levels.map((l) => l.id)).toEqual(['1-1', '1-2', '1-3', '2-1', '2-2']);
+  });
+
+  it('validates every campaign stage with 0 errors, 3 shards, a checkpoint, and known entity types', () => {
+    const known = new Set<string>(KNOWN_ENTITY_TYPES);
+    for (const stage of WORLDS.flatMap((w) => w.levels)) {
+      const { errors, warnings } = validateLevel(stage, stage.id);
+      expect(errors, `errors in ${stage.id}`).toEqual([]);
+      expect(warnings, `warnings in ${stage.id}`).toEqual([]);
+
+      const objects = stage.objects ?? [];
+      const shards = objects.filter((o) => o.type === 'pickup.shard');
+      const checkpoints = objects.filter((o) => o.type === 'checkpoint');
+      expect(shards.length, `${stage.id} shards`).toBe(3);
+      expect(checkpoints.length, `${stage.id} checkpoints`).toBeGreaterThanOrEqual(1);
+
+      for (const obj of objects) {
+        expect(known.has(obj.type), `unknown entity "${obj.type}" in ${stage.id}`).toBe(true);
+      }
+    }
   });
 });

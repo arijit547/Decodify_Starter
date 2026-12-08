@@ -1,11 +1,11 @@
 {
   "id": "1-2",
   "world": 1,
-  "name": "The Toolkit",
+  "name": "Signal Drift",
   "theme": "dusk",
   "playerStart": {
     "x": 2,
-    "y": 13
+    "y": 14
   },
   "legend": {
     "#": "solid",
@@ -13,7 +13,7 @@
     "^": "spike",
     "S": "spring"
   },
-  "hint": "Springs launch you higher. Ride the moving platform over the gap.",
+  "hint": "Press E or C to flip Binary Polarity [0] Cyan / [1] Magenta and solidify matching phase blocks!",
   "map": [
     "........................................................................",
     "........................................................................",
@@ -38,173 +38,44 @@
       "type": "npc.keeper",
       "x": 5,
       "y": 14,
-      "name": "Keeper",
+      "name": "Oracle",
       "lines": [
-        "Welcome to the workshop!",
-        "Open src/content/index.ts to add your own rules.",
-        "The spring over there is very proud of itself."
+        "Reality is splitting into [0] Cyan and [1] Magenta bits.",
+        "Press E or C to toggle Polarity and materialize phase blocks!",
+        "Try climbing the phase blocks above this safe floor first."
       ]
     },
-    {
-      "type": "coin",
-      "x": 8,
-      "y": 14
-    },
-    {
-      "type": "coin",
-      "x": 9,
-      "y": 14
-    },
-    {
-      "type": "coin",
-      "x": 10,
-      "y": 11
-    },
-    {
-      "type": "coin",
-      "x": 11,
-      "y": 11
-    },
-    {
-      "type": "coin",
-      "x": 12,
-      "y": 11
-    },
-    {
-      "type": "coin",
-      "x": 13,
-      "y": 11
-    },
-    {
-      "type": "coin",
-      "x": 15,
-      "y": 9
-    },
-    {
-      "type": "coin",
-      "x": 16,
-      "y": 9
-    },
-    {
-      "type": "coin",
-      "x": 17,
-      "y": 9
-    },
-    {
-      "type": "coin",
-      "x": 18,
-      "y": 9
-    },
-    {
-      "type": "coin",
-      "x": 22,
-      "y": 12
-    },
-    {
-      "type": "coin",
-      "x": 23,
-      "y": 12
-    },
-    {
-      "type": "coin",
-      "x": 24,
-      "y": 12
-    },
-    {
-      "type": "coin",
-      "x": 25,
-      "y": 12
-    },
-    {
-      "type": "coin",
-      "x": 26,
-      "y": 12
-    },
-    {
-      "type": "coin",
-      "x": 34,
-      "y": 10
-    },
-    {
-      "type": "coin",
-      "x": 35,
-      "y": 10
-    },
-    {
-      "type": "coin",
-      "x": 36,
-      "y": 10
-    },
-    {
-      "type": "coin",
-      "x": 37,
-      "y": 10
-    },
-    {
-      "type": "coin",
-      "x": 46,
-      "y": 14
-    },
-    {
-      "type": "coin",
-      "x": 47,
-      "y": 14
-    },
-    {
-      "type": "coin",
-      "x": 48,
-      "y": 14
-    },
-    {
-      "type": "coin",
-      "x": 56,
-      "y": 11
-    },
-    {
-      "type": "coin",
-      "x": 57,
-      "y": 11
-    },
-    {
-      "type": "coin",
-      "x": 58,
-      "y": 11
-    },
-    {
-      "type": "coin",
-      "x": 59,
-      "y": 11
-    },
-    {
-      "type": "coin",
-      "x": 65,
-      "y": 14
-    },
-    {
-      "type": "coin",
-      "x": 66,
-      "y": 14
-    },
-    {
-      "type": "enemy.walker",
-      "x": 14,
-      "y": 14
-    },
-    {
-      "type": "enemy.walker",
-      "x": 32,
-      "y": 14
-    },
-    {
-      "type": "enemy.walker",
-      "x": 38,
-      "y": 14
-    },
-    {
-      "type": "enemy.walker",
-      "x": 60,
-      "y": 14
-    },
+    { "type": "block.phase", "x": 11, "y": 13, "bit": 0 },
+    { "type": "block.phase", "x": 12, "y": 13, "bit": 0 },
+    { "type": "block.phase", "x": 15, "y": 11, "bit": 1 },
+    { "type": "block.phase", "x": 16, "y": 11, "bit": 1 },
+    { "type": "pickup.shard", "x": 17, "y": 9 },
+    { "type": "coin", "x": 8, "y": 14 },
+    { "type": "coin", "x": 9, "y": 14 },
+    { "type": "coin", "x": 11, "y": 11 },
+    { "type": "coin", "x": 12, "y": 11 },
+    { "type": "coin", "x": 15, "y": 9 },
+    { "type": "coin", "x": 16, "y": 9 },
+    { "type": "coin", "x": 23, "y": 12 },
+    { "type": "coin", "x": 25, "y": 12 },
+    { "type": "checkpoint", "x": 31, "y": 14 },
+    { "type": "coin", "x": 34, "y": 10 },
+    { "type": "coin", "x": 36, "y": 10 },
+    { "type": "block.phase", "x": 43, "y": 12, "bit": 0 },
+    { "type": "block.phase", "x": 44, "y": 12, "bit": 0 },
+    { "type": "block.phase", "x": 47, "y": 11, "bit": 1 },
+    { "type": "block.phase", "x": 48, "y": 11, "bit": 1 },
+    { "type": "pickup.shard", "x": 47, "y": 9 },
+    { "type": "block.phase", "x": 51, "y": 13, "bit": 0 },
+    { "type": "coin", "x": 56, "y": 11 },
+    { "type": "coin", "x": 57, "y": 11 },
+    { "type": "pickup.shard", "x": 58, "y": 10 },
+    { "type": "coin", "x": 59, "y": 11 },
+    { "type": "coin", "x": 65, "y": 14 },
+    { "type": "coin", "x": 66, "y": 14 },
+    { "type": "enemy.walker", "x": 14, "y": 14 },
+    { "type": "enemy.walker", "x": 39, "y": 14 },
+    { "type": "enemy.walker", "x": 60, "y": 14 },
     {
       "type": "platform.moving",
       "x": 23,
@@ -213,10 +84,6 @@
       "dy": 0,
       "speed": 90
     },
-    {
-      "type": "goal",
-      "x": 69,
-      "y": 14
-    }
+    { "type": "goal", "x": 69, "y": 14 }
   ]
 }

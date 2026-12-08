@@ -1,11 +1,11 @@
 {
   "id": "1-1",
   "world": 1,
-  "name": "First Steps",
+  "name": "Boot Sequence",
   "theme": "meadow",
   "playerStart": {
     "x": 2,
-    "y": 13
+    "y": 14
   },
   "legend": {
     "#": "solid",
@@ -13,7 +13,7 @@
     "^": "spike",
     "S": "spring"
   },
-  "hint": "Move with A / D or the arrow keys. Jump with Space. Land on enemies to stomp them.",
+  "hint": "Move: A/D or Arrows | Jump: Space | Dash: Shift or X | Drop through platforms: S or Down",
   "map": [
     "................................................................",
     "................................................................",
@@ -26,8 +26,8 @@
     "................................................................",
     "................................................................",
     "................................................................",
-    "................................................................",
-    "..........................=====.................................",
+    ".......................................................====.....",
+    ".............=====........=====.................................",
     ".......................................................##.......",
     "...............................^^.................S....##.......",
     "####################....################....####################",
@@ -35,124 +35,41 @@
   ],
   "objects": [
     {
-      "type": "coin",
-      "x": 4,
-      "y": 14
+      "type": "npc.keeper",
+      "x": 5,
+      "y": 14,
+      "name": "Oracle",
+      "lines": [
+        "Booting Bit... cartridge sectors are fracturing.",
+        "Tap Shift or X to Packet Dash — stomps refill your dash!",
+        "Press S or Down on wooden decks to drop through."
+      ]
     },
-    {
-      "type": "coin",
-      "x": 6,
-      "y": 14
-    },
-    {
-      "type": "coin",
-      "x": 8,
-      "y": 14
-    },
-    {
-      "type": "coin",
-      "x": 20,
-      "y": 14
-    },
-    {
-      "type": "coin",
-      "x": 21,
-      "y": 14
-    },
-    {
-      "type": "coin",
-      "x": 22,
-      "y": 14
-    },
-    {
-      "type": "coin",
-      "x": 23,
-      "y": 14
-    },
-    {
-      "type": "coin",
-      "x": 26,
-      "y": 11
-    },
-    {
-      "type": "coin",
-      "x": 27,
-      "y": 11
-    },
-    {
-      "type": "coin",
-      "x": 28,
-      "y": 11
-    },
-    {
-      "type": "coin",
-      "x": 29,
-      "y": 11
-    },
-    {
-      "type": "coin",
-      "x": 30,
-      "y": 11
-    },
-    {
-      "type": "coin",
-      "x": 40,
-      "y": 14
-    },
-    {
-      "type": "coin",
-      "x": 41,
-      "y": 14
-    },
-    {
-      "type": "coin",
-      "x": 42,
-      "y": 14
-    },
-    {
-      "type": "coin",
-      "x": 43,
-      "y": 14
-    },
-    {
-      "type": "coin",
-      "x": 49,
-      "y": 11
-    },
-    {
-      "type": "coin",
-      "x": 50,
-      "y": 11
-    },
-    {
-      "type": "coin",
-      "x": 51,
-      "y": 11
-    },
-    {
-      "type": "coin",
-      "x": 52,
-      "y": 11
-    },
-    {
-      "type": "enemy.walker",
-      "x": 12,
-      "y": 14
-    },
-    {
-      "type": "enemy.walker",
-      "x": 28,
-      "y": 14
-    },
-    {
-      "type": "enemy.walker",
-      "x": 47,
-      "y": 14
-    },
-    {
-      "type": "goal",
-      "x": 61,
-      "y": 14
-    }
+    { "type": "coin", "x": 7, "y": 14 },
+    { "type": "coin", "x": 9, "y": 14 },
+    { "type": "coin", "x": 14, "y": 11 },
+    { "type": "coin", "x": 16, "y": 11 },
+    { "type": "pickup.shard", "x": 15, "y": 13 },
+    { "type": "coin", "x": 20, "y": 13 },
+    { "type": "coin", "x": 21, "y": 12 },
+    { "type": "coin", "x": 22, "y": 12 },
+    { "type": "coin", "x": 23, "y": 13 },
+    { "type": "coin", "x": 26, "y": 11 },
+    { "type": "coin", "x": 27, "y": 11 },
+    { "type": "pickup.shard", "x": 28, "y": 10 },
+    { "type": "coin", "x": 29, "y": 11 },
+    { "type": "coin", "x": 30, "y": 11 },
+    { "type": "checkpoint", "x": 36, "y": 14 },
+    { "type": "coin", "x": 40, "y": 13 },
+    { "type": "coin", "x": 41, "y": 12 },
+    { "type": "coin", "x": 42, "y": 12 },
+    { "type": "coin", "x": 43, "y": 13 },
+    { "type": "coin", "x": 49, "y": 10 },
+    { "type": "coin", "x": 51, "y": 9 },
+    { "type": "pickup.shard", "x": 56, "y": 10 },
+    { "type": "enemy.walker", "x": 12, "y": 14 },
+    { "type": "enemy.walker", "x": 28, "y": 14 },
+    { "type": "enemy.walker", "x": 47, "y": 14 },
+    { "type": "goal", "x": 61, "y": 14 }
   ]
 }
