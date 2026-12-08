@@ -1,7 +1,14 @@
 import { bus } from '@/core/EventBus';
 import type { StorageLike } from '@/systems/SaveManager';
 
-export type BuiltInAvatarId = 'packet' | 'devil' | 'solar' | 'phantom' | 'emerald' | 'shadow';
+export type BuiltInAvatarId =
+  | 'cyberpunk'
+  | 'packet'
+  | 'devil'
+  | 'solar'
+  | 'phantom'
+  | 'emerald'
+  | 'shadow';
 export type PixelStyle = 'true' | 'cyber' | 'gameboy';
 export type PixelResolution = 12 | 16 | 20;
 export type TrapChaos = 'normal' | 'devil' | 'insane';
@@ -24,6 +31,22 @@ export interface BuiltInAvatarDef {
 }
 
 export const BUILT_IN_AVATARS: readonly BuiltInAvatarDef[] = [
+  {
+    id: 'cyberpunk',
+    name: 'Cyberpunk Neo',
+    tagline: 'Goggles & Scarf',
+    skin: '#f6b888',
+    hair: '#221442',
+    body: '#1c2042',
+    bodyDark: '#121530',
+    pants: '#181a38',
+    shoes: '#22d3ee',
+    scarf: '#e11d48',
+    visor: '#0b1930',
+    eye: '#38bdf8',
+    accent: '#22d3ee',
+    headgear: 'none',
+  },
   {
     id: 'packet',
     name: 'Cyber Alex',
@@ -171,7 +194,7 @@ export function createDefaultProfile(): PlayerProfile {
   return {
     name: 'BIT',
     avatarMode: 'builtin',
-    avatarId: 'packet',
+    avatarId: 'cyberpunk',
     pixelResolution: 16,
     pixelStyle: 'true',
     settings: {

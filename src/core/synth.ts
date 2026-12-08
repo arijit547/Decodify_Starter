@@ -15,7 +15,9 @@ export type SfxName =
   | 'ui'
   | 'trap'
   | 'crumble'
-  | 'troll';
+  | 'troll'
+  | 'tungtung'
+  | 'bonk';
 
 const MUTE_KEY = 'decodify.muted.v1';
 
@@ -165,6 +167,18 @@ export class SoundSynth {
       case 'troll':
         this.tone(ctx, 'triangle', 680, 420, now, 0.11, 0.1);
         this.tone(ctx, 'triangle', 560, 280, now + 0.11, 0.14, 0.1);
+        break;
+      case 'tungtung':
+        // Rhythmic hollow wooden log drum knocks: TUNG! TUNG! TUNG!
+        this.tone(ctx, 'triangle', 340, 190, now, 0.08, 0.13);
+        this.tone(ctx, 'triangle', 340, 190, now + 0.12, 0.08, 0.13);
+        this.tone(ctx, 'triangle', 390, 210, now + 0.24, 0.09, 0.14);
+        break;
+      case 'bonk':
+        // Comical hollow wooden baseball-bat BONK!
+        this.tone(ctx, 'sine', 620, 180, now, 0.11, 0.16);
+        this.tone(ctx, 'triangle', 920, 320, now, 0.07, 0.12);
+        this.tone(ctx, 'square', 220, 95, now + 0.04, 0.14, 0.09);
         break;
     }
   }

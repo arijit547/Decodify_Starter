@@ -44,6 +44,7 @@ export const TEX = {
   trapFakeDoor: 'trap-fakedoor',
   trapLaunch: 'trap-launch',
   deathMark: 'death-mark',
+  tungtung: 'tungtung',
 } as const;
 
 /** The hero sheet is 8 frames of 48×48 full-human sprites, laid out left to right. */
@@ -765,6 +766,140 @@ function drawDeathMark(ctx: Ctx): void {
 }
 
 /**
+ * Draws a 3-frame (`192 × 80`, each `64 × 80`) pixel-art **Tung Tung Tung Sahur**
+ * wooden log character wielding a big wooden baseball bat!
+ *  - Frame 0: Sprinting stride A (bat raised)
+ *  - Frame 1: Sprinting stride B (bat cocked high)
+ *  - Frame 2: BIG BONK SWING! (bat slammed forward to the left with impact lines!)
+ */
+function drawTungTung(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 192, 80);
+
+  for (let f = 0; f < 3; f++) {
+    const ox = f * 64;
+    const bob = f === 1 ? -2 : f === 2 ? 2 : 0;
+    const stride = f === 0 ? 5 : f === 1 ? -5 : 3;
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(ox + 34, 75, 15, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Wooden stick legs + feet
+    ctx.fillStyle = '#7c451c';
+    ctx.fillRect(ox + 26 - stride, 58 + bob, 5, 15);
+    ctx.fillRect(ox + 36 + stride, 58 + bob, 5, 15);
+    ctx.fillStyle = '#5c3111';
+    ctx.fillRect(ox + 23 - stride, 71 + bob, 8, 4);
+    ctx.fillRect(ox + 33 + stride, 71 + bob, 8, 4);
+
+    // Tall cylindrical wooden log body
+    ctx.fillStyle = '#a86530';
+    rounded(ctx, ox + 21, 12 + bob, 25, 48, 9);
+    ctx.fill();
+    // Wood highlight & darker bark side
+    ctx.fillStyle = '#c88447';
+    rounded(ctx, ox + 23, 14 + bob, 11, 44, 5);
+    ctx.fill();
+    ctx.fillStyle = '#7f481e';
+    ctx.fillRect(ox + 40, 16 + bob, 5, 40);
+
+    // Top cut-log ring cap
+    ctx.fillStyle = '#dfb07b';
+    ctx.beginPath();
+    ctx.ellipse(ox + 33.5, 14 + bob, 12, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#7f481e';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Vertical wood grain lines
+    ctx.fillStyle = '#7f481e';
+    ctx.fillRect(ox + 26, 40 + bob, 1.5, 12);
+    ctx.fillRect(ox + 37, 42 + bob, 1.5, 14);
+    ctx.fillRect(ox + 32, 47 + bob, 1.5, 9);
+
+    // Huge goofy staring white eyes + tiny pupils (facing LEFT toward player!)
+    ctx.fillStyle = '#ffffff';
+    circle(ctx, ox + 27, 26 + bob, 5.2);
+    ctx.fill();
+    circle(ctx, ox + 36.5, 26 + bob, 5.2);
+    ctx.fill();
+    ctx.strokeStyle = '#2d1607';
+    ctx.lineWidth = 1.2;
+    circle(ctx, ox + 27, 26 + bob, 5.2);
+    ctx.stroke();
+    circle(ctx, ox + 36.5, 26 + bob, 5.2);
+    ctx.stroke();
+
+    // Tiny intense pupils looking left
+    ctx.fillStyle = '#09090b';
+    circle(ctx, ox + 25.5, 26 + bob, 2.1);
+    ctx.fill();
+    circle(ctx, ox + 35, 26 + bob, 2.1);
+    ctx.fill();
+
+    // Expressive angled eyebrows
+    ctx.strokeStyle = '#3b1d0a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ox + 22, 19 + bob);
+    ctx.lineTo(ox + 30, 21 + bob);
+    ctx.moveTo(ox + 41, 19 + bob);
+    ctx.lineTo(ox + 33, 21 + bob);
+    ctx.stroke();
+
+    // Big goofy nose + cheeky grin
+    ctx.fillStyle = '#8b4e21';
+    rounded(ctx, ox + 29, 29 + bob, 5, 6, 2);
+    ctx.fill();
+    ctx.fillStyle = '#3b1d0a';
+    ctx.fillRect(ox + 26, 37 + bob, 12, 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ox + 28, 37 + bob, 8, 1.5);
+
+    // Wooden arm + BIG WOODEN BASEBALL BAT!
+    ctx.save();
+    if (f === 2) {
+      // Frame 2: BIG FORWARD BONK SWING TO THE LEFT!
+      ctx.fillStyle = '#8b4e21';
+      ctx.fillRect(ox + 12, 33 + bob, 13, 5);
+      // Horizontal bat smashing left
+      ctx.fillStyle = '#d99b52';
+      rounded(ctx, ox + 1, 29 + bob, 21, 9, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#6b3a14';
+      ctx.lineWidth = 1.5;
+      rounded(ctx, ox + 1, 29 + bob, 21, 9, 4);
+      ctx.stroke();
+      // Comic yellow impact sparks at bat tip!
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(ox + 0, 24 + bob, 4, 3);
+      ctx.fillRect(ox + 0, 39 + bob, 4, 3);
+      ctx.fillRect(ox + 5, 22 + bob, 3, 4);
+    } else {
+      // Frames 0 & 1: Arm holding bat raised up ready to bonk!
+      const tilt = f === 1 ? -0.4 : -0.15;
+      ctx.fillStyle = '#8b4e21';
+      ctx.fillRect(ox + 14, 33 + bob, 10, 5);
+      ctx.translate(ox + 16, 34 + bob);
+      ctx.rotate(tilt);
+      ctx.fillStyle = '#d99b52';
+      rounded(ctx, -4, -26, 8, 28, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#6b3a14';
+      ctx.lineWidth = 1.4;
+      rounded(ctx, -4, -26, 8, 28, 4);
+      ctx.stroke();
+      ctx.fillStyle = '#f5cfa0';
+      ctx.fillRect(-1, -23, 2, 16);
+    }
+    ctx.restore();
+  }
+}
+
+/**
  * Redraws the live `TEX.hero` spritesheet in place using the player's current
  * built-in avatar palette OR their uploaded 2D pixelated photo.
  */
@@ -817,6 +952,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.trapFakeDoor, 32, 48, drawTrapFakeDoor);
   makeCanvas(scene, TEX.trapLaunch, 32, 32, drawTrapLaunch);
   makeCanvas(scene, TEX.deathMark, 20, 20, drawDeathMark);
+  makeCanvas(scene, TEX.tungtung, 192, 80, drawTungTung);
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
@@ -840,6 +976,21 @@ export function createGameTextures(scene: Phaser.Scene): void {
   addStripFrames(scene, TEX.walker, 2, 32);
   addStripFrames(scene, TEX.drone, 2, 32);
   addStripFrames(scene, TEX.sentinel, 2, 32);
+  addRectStripFrames(scene, TEX.tungtung, 3, 64, 80);
+}
+
+function addRectStripFrames(
+  scene: Phaser.Scene,
+  key: string,
+  count: number,
+  w: number,
+  h: number,
+): void {
+  const texture = scene.textures.get(key);
+  if (texture.frameTotal > 1) return;
+  for (let i = 0; i < count; i++) {
+    texture.add(i, 0, i * w, 0, w, h);
+  }
 }
 
 function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {

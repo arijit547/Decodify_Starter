@@ -202,6 +202,225 @@ function roundedRect(
 export const HERO_SPRITE_SIZE = 48;
 
 /**
+ * Dedicated high-detail `48 × 48` pixel-art renderer for the signature
+ * **Cyberpunk Neo** runner (spiky cyan-rimmed dark-violet hair, glowing cyan
+ * forehead goggles, long billowing crimson scarf, cyan shoulder orb & backpack,
+ * blue fingerless cyber gloves, neon leg stripe, and glowing cyan high-top boots).
+ */
+function drawCyberpunkNeoFrame(ctx: CanvasRenderingContext2D, ox: number, index: number): void {
+  const isRun = index >= 1 && index <= 4;
+  const phase = isRun ? index - 1 : 0;
+  const bob = isRun ? ([0, -1, 0, -1][phase] ?? 0) : 0;
+  const jump = index === 5;
+  const fall = index === 6;
+  const hurt = index === 7;
+
+  // Dynamic anime run stride & scarf flutter
+  const strideF = isRun ? ([5, 1, -4, 0][phase] ?? 0) : jump ? 4 : fall ? 5 : hurt ? 4 : 1;
+  const strideB = isRun ? ([-5, 0, 5, -1][phase] ?? 0) : jump ? -4 : fall ? -4 : hurt ? -3 : -2;
+  const liftF = isRun ? ([1, 3, 0, 2][phase] ?? 0) : jump ? 5 : fall ? 1 : 0;
+  const liftB = isRun ? ([3, 0, 2, 1][phase] ?? 0) : jump ? 3 : fall ? 2 : 0;
+  const armF = isRun ? ([-3, 1, 4, 0][phase] ?? 0) : jump ? -5 : fall ? 4 : 2;
+  const scarfWave = isRun ? ([0, -2, -1, 1][phase] ?? 0) : jump ? 3 : fall ? -3 : 0;
+
+  // --- 1. Long Billowing Crimson Scarf Tail (behind body) ---
+  ctx.fillStyle = '#9f1239';
+  ctx.beginPath();
+  ctx.moveTo(ox + 20, 21 + bob);
+  ctx.lineTo(ox + 11, 18 + bob + scarfWave);
+  ctx.lineTo(ox + 2, 22 + bob + scarfWave * 1.4);
+  ctx.lineTo(ox + 5, 26 + bob + scarfWave * 1.2);
+  ctx.lineTo(ox + 13, 23 + bob + scarfWave * 0.5);
+  ctx.lineTo(ox + 21, 24 + bob);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#e11d48';
+  ctx.beginPath();
+  ctx.moveTo(ox + 20, 20 + bob);
+  ctx.lineTo(ox + 11, 17 + bob + scarfWave);
+  ctx.lineTo(ox + 3, 20 + bob + scarfWave * 1.3);
+  ctx.lineTo(ox + 7, 23 + bob + scarfWave);
+  ctx.lineTo(ox + 14, 21 + bob + scarfWave * 0.5);
+  ctx.lineTo(ox + 21, 23 + bob);
+  ctx.closePath();
+  ctx.fill();
+
+  // --- 2. Glowing Cyber Backpack ---
+  ctx.fillStyle = '#141936';
+  roundedRect(ctx, ox + 13, 22 + bob, 6, 9, 2);
+  ctx.fill();
+  ctx.fillStyle = '#22d3ee';
+  ctx.fillRect(ox + 14, 24 + bob, 2, 4);
+  ctx.fillStyle = '#a5f3fc';
+  ctx.fillRect(ox + 14, 24 + bob, 1, 2);
+
+  // --- 3. Back Leg + Neon Sneaker ---
+  const bLegX = ox + 18 + strideB;
+  const bLegY = 33 + bob - liftB;
+  ctx.fillStyle = '#11132b';
+  ctx.fillRect(bLegX, bLegY, 5, 9);
+  ctx.fillStyle = '#1e1b4b';
+  ctx.fillRect(bLegX - 1, bLegY + 7, 7, 4);
+  ctx.fillStyle = '#22d3ee';
+  ctx.fillRect(bLegX - 1, bLegY + 10, 8, 2); // glowing cyan sole
+
+  // --- 4. Front Leg with Neon Cyan Thigh Stripe + High-Top Sneaker ---
+  const fLegX = ox + 24 + strideF;
+  const fLegY = 33 + bob - liftF;
+  ctx.fillStyle = '#1d1c42';
+  ctx.fillRect(fLegX, fLegY, 6, 9);
+  // Iconic cyan neon leg stripe
+  ctx.fillStyle = '#22d3ee';
+  ctx.fillRect(fLegX + 2, fLegY + 2, 2, 4);
+  // High-top cyber sneaker
+  ctx.fillStyle = '#252652';
+  ctx.fillRect(fLegX, fLegY + 7, 8, 4);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(fLegX + 5, fLegY + 8, 3, 2); // white toe cap
+  ctx.fillStyle = '#22d3ee';
+  ctx.fillRect(fLegX, fLegY + 10, 9, 2); // glowing cyan sole
+  ctx.fillStyle = '#a5f3fc';
+  ctx.fillRect(fLegX + 1, fLegY + 7, 3, 1); // ankle strap glow
+
+  // --- 5. Dark Cyber Jacket Torso + Red Core Accent ---
+  ctx.fillStyle = '#171a38';
+  roundedRect(ctx, ox + 18, 21 + bob, 12, 13, 3);
+  ctx.fill();
+  // Red chest panel + glowing cyan waist emblem
+  ctx.fillStyle = '#e11d48';
+  ctx.fillRect(ox + 21, 26 + bob, 6, 4);
+  ctx.fillStyle = '#22d3ee';
+  ctx.fillRect(ox + 23, 29 + bob, 3, 3);
+  ctx.fillStyle = '#a5f3fc';
+  ctx.fillRect(ox + 24, 30 + bob, 1, 1);
+
+  // Scarf wrap around neck
+  ctx.fillStyle = '#e11d48';
+  roundedRect(ctx, ox + 18, 19 + bob, 14, 4, 2);
+  ctx.fill();
+  ctx.fillStyle = '#fb7185';
+  ctx.fillRect(ox + 20, 19 + bob, 9, 1);
+
+  // --- 6. Spiky Dark-Violet Hair with Electric Cyan Rim-Light ---
+  // Outer electric cyan rim-light spikes!
+  ctx.fillStyle = '#22d3ee';
+  ctx.beginPath();
+  ctx.moveTo(ox + 15, 16 + bob);
+  ctx.lineTo(ox + 9, 12 + bob);
+  ctx.lineTo(ox + 14, 10 + bob);
+  ctx.lineTo(ox + 10, 6 + bob);
+  ctx.lineTo(ox + 17, 6 + bob);
+  ctx.lineTo(ox + 16, 2 + bob);
+  ctx.lineTo(ox + 23, 4 + bob);
+  ctx.lineTo(ox + 26, 1 + bob);
+  ctx.lineTo(ox + 30, 5 + bob);
+  ctx.lineTo(ox + 33, 6 + bob);
+  ctx.lineTo(ox + 32, 13 + bob);
+  ctx.lineTo(ox + 18, 17 + bob);
+  ctx.closePath();
+  ctx.fill();
+
+  // Inner dark violet-indigo hair mass
+  ctx.fillStyle = '#231347';
+  ctx.beginPath();
+  ctx.moveTo(ox + 16, 16 + bob);
+  ctx.lineTo(ox + 11, 12 + bob);
+  ctx.lineTo(ox + 16, 10 + bob);
+  ctx.lineTo(ox + 12, 7 + bob);
+  ctx.lineTo(ox + 18, 7 + bob);
+  ctx.lineTo(ox + 18, 3 + bob);
+  ctx.lineTo(ox + 23, 5 + bob);
+  ctx.lineTo(ox + 26, 3 + bob);
+  ctx.lineTo(ox + 30, 6 + bob);
+  ctx.lineTo(ox + 32, 12 + bob);
+  ctx.lineTo(ox + 19, 17 + bob);
+  ctx.closePath();
+  ctx.fill();
+
+  // --- 7. Anime Side-Profile Face + Sharp Blue Eye ---
+  ctx.fillStyle = '#f6b888';
+  roundedRect(ctx, ox + 21, 11 + bob, 11, 9, 3);
+  ctx.fill();
+  // Ear + cheek shading
+  ctx.fillStyle = '#e09664';
+  ctx.fillRect(ox + 20, 14 + bob, 2, 3);
+  ctx.fillRect(ox + 22, 18 + bob, 7, 2);
+  // Dark hair bangs framing brow
+  ctx.fillStyle = '#1b0f38';
+  ctx.fillRect(ox + 20, 10 + bob, 6, 4);
+  ctx.fillRect(ox + 24, 10 + bob, 8, 2);
+
+  if (hurt) {
+    ctx.strokeStyle = '#ff3b6b';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(ox + 26, 13 + bob);
+    ctx.lineTo(ox + 30, 16 + bob);
+    ctx.moveTo(ox + 30, 13 + bob);
+    ctx.lineTo(ox + 26, 16 + bob);
+    ctx.stroke();
+  } else {
+    // Determined bright cyan anime eye
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ox + 26, 13 + bob, 4, 3);
+    ctx.fillStyle = '#0ea5e9';
+    ctx.fillRect(ox + 28, 13 + bob, 2, 3);
+    ctx.fillStyle = '#071024';
+    ctx.fillRect(ox + 29, 14 + bob, 1, 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ox + 28, 13 + bob, 1, 1);
+    // Crisp determined mouth
+    ctx.fillStyle = '#9a5438';
+    ctx.fillRect(ox + 29, 18 + bob, 2, 1);
+  }
+
+  // --- 8. Iconic White-Framed Glowing Cyan Cyber Goggles on Forehead! ---
+  // Strap wrapping around hair
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(ox + 18, 8 + bob, 8, 3);
+  // White/silver goggle housing
+  ctx.fillStyle = '#f1f5f9';
+  roundedRect(ctx, ox + 24, 6 + bob, 10, 6, 2);
+  ctx.fill();
+  // Glowing cyan glass lenses
+  ctx.fillStyle = '#06b6d4';
+  ctx.fillRect(ox + 25, 7 + bob, 8, 4);
+  ctx.fillStyle = '#67e8f9';
+  ctx.fillRect(ox + 26, 7 + bob, 5, 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(ox + 27, 7 + bob, 2, 1);
+
+  // --- 9. Glowing Cyan Circular Shoulder Pauldron + Blue Cyber Glove Arm ---
+  const armX = ox + 23 + Math.round(armF * 0.7);
+  const armY = jump ? 19 + bob : 24 + bob;
+  // Upper arm sleeve (dark + crimson cuff)
+  ctx.fillStyle = '#252652';
+  ctx.fillRect(ox + 22, 22 + bob, 5, 6);
+  ctx.fillStyle = '#e11d48';
+  ctx.fillRect(armX, armY + 1, 5, 3);
+  // Blue fingerless cyber glove + skin fist
+  ctx.fillStyle = '#0284c7';
+  ctx.fillRect(armX + 4, armY + 1, 4, 4);
+  ctx.fillStyle = '#22d3ee';
+  ctx.fillRect(armX + 5, armY + 2, 2, 2);
+  ctx.fillStyle = '#f6b888';
+  ctx.fillRect(armX + 7, armY + 1, 3, 4);
+
+  // Glowing shoulder orb (centerpiece cyber detail)
+  ctx.fillStyle = '#e2e8f0';
+  ctx.beginPath();
+  ctx.arc(ox + 23.5, 24 + bob, 3.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#06b6d4';
+  ctx.beginPath();
+  ctx.arc(ox + 23.5, 24 + bob, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ecfeff';
+  ctx.fillRect(ox + 22.5, 22.8 + bob, 1.5, 1.5);
+}
+
+/**
  * Draws the 8-frame (`384 x 48`) animated full-human 2D playable hero spritesheet
  * (distinct head, hair/face or uploaded 2D pixelated photo, neck, cyber jacket torso,
  * articulated swinging arms/hands, and striding legs/sneakers).
@@ -221,6 +440,12 @@ export function drawStyledHeroSheet(
     const ox = index * frameSize;
     ctx.save();
     ctx.clearRect(ox, 0, frameSize, frameSize);
+
+    if (!useCustom && profile.avatarId === 'cyberpunk') {
+      drawCyberpunkNeoFrame(ctx, ox, index);
+      ctx.restore();
+      continue;
+    }
 
     const isRun = index >= 1 && index <= 4;
     const phase = isRun ? index - 1 : 0;

@@ -66,14 +66,19 @@ export class ResultScene extends Phaser.Scene {
 
     // --- Header Banner ---
     this.add
-      .text(GAME.WIDTH / 2, 54, complete ? 'PHASE COMPLETE // DECRYPTED' : 'SIGNAL LOST // REBOOT', {
-        fontFamily: GAME.FONT,
-        fontSize: '38px',
-        fontStyle: 'bold',
-        color: accentCss,
-        stroke: '#060c18',
-        strokeThickness: 8,
-      })
+      .text(
+        GAME.WIDTH / 2,
+        54,
+        complete ? 'PHASE COMPLETE // DECRYPTED' : 'BONKED! // TUNG TUNG GOT YOU',
+        {
+          fontFamily: GAME.FONT,
+          fontSize: '36px',
+          fontStyle: 'bold',
+          color: accentCss,
+          stroke: '#060c18',
+          strokeThickness: 8,
+        },
+      )
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
@@ -208,59 +213,55 @@ export class ResultScene extends Phaser.Scene {
         .setDepth(DEPTH.overlay);
     }
 
-    // --- Right Column: Animated Rank Medallion ---
-    const badgeX = cardX + cardW / 2 - 122;
+    // --- Right Column: Animated Rank Medallion (Win) OR Tung Tung Tung Sahur BONK Theater (Lose) ---
+    const badgeX = cardX + cardW / 2 - 130;
     const badgeY = cardY - 4;
 
-    const ringOuter = this.add
-      .circle(badgeX, badgeY, 68, accentHex, 0.14)
-      .setStrokeStyle(3, accentHex, 0.95)
-      .setDepth(DEPTH.overlay);
-
-    const ringInner = this.add
-      .circle(badgeX, badgeY, 54, 0x091120, 0.96)
-      .setStrokeStyle(1.5, accentHex, 0.5)
-      .setDepth(DEPTH.overlay);
-
-    const emblemText = this.add
-      .text(badgeX, badgeY - 4, complete ? (data.rank ?? '✓') : '✕', {
-        fontFamily: GAME.FONT,
-        fontSize: '64px',
-        fontStyle: 'bold',
-        color: accentCss,
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.overlay + 1);
-
-    const emblemSub = this.add
-      .text(badgeX, badgeY + 86, complete ? 'DECRYPTION RANK' : 'RETRY SECTOR', {
-        fontFamily: GAME.MONO,
-        fontSize: '11px',
-        fontStyle: 'bold',
-        color: '#b4cbe5',
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.overlay);
-
-    const medallion = this.add
-      .container(0, 0, [ringOuter, ringInner, emblemText, emblemSub])
-      .setDepth(DEPTH.overlay);
-    medallion.setAlpha(0);
-    emblemText.setScale(0.3);
-
-    this.tweens.add({
-      targets: medallion,
-      alpha: 1,
-      duration: 240,
-    });
-    this.tweens.add({
-      targets: emblemText,
-      scale: 1,
-      duration: 420,
-      ease: 'Back.easeOut',
-    });
-
     if (complete) {
+      const ringOuter = this.add
+        .circle(badgeX, badgeY, 68, accentHex, 0.14)
+        .setStrokeStyle(3, accentHex, 0.95)
+        .setDepth(DEPTH.overlay);
+
+      const ringInner = this.add
+        .circle(badgeX, badgeY, 54, 0x091120, 0.96)
+        .setStrokeStyle(1.5, accentHex, 0.5)
+        .setDepth(DEPTH.overlay);
+
+      const emblemText = this.add
+        .text(badgeX, badgeY - 4, data.rank ?? '✓', {
+          fontFamily: GAME.FONT,
+          fontSize: '64px',
+          fontStyle: 'bold',
+          color: accentCss,
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay + 1);
+
+      const emblemSub = this.add
+        .text(badgeX, badgeY + 86, 'DECRYPTION RANK', {
+          fontFamily: GAME.MONO,
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: '#b4cbe5',
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+
+      const medallion = this.add
+        .container(0, 0, [ringOuter, ringInner, emblemText, emblemSub])
+        .setDepth(DEPTH.overlay);
+      medallion.setAlpha(0);
+      emblemText.setScale(0.3);
+
+      this.tweens.add({ targets: medallion, alpha: 1, duration: 240 });
+      this.tweens.add({
+        targets: emblemText,
+        scale: 1,
+        duration: 420,
+        ease: 'Back.easeOut',
+      });
+
       const burst = this.add.particles(badgeX, badgeY, TEX.particle, {
         speed: { min: 50, max: 180 },
         angle: { min: 0, max: 360 },
@@ -273,6 +274,8 @@ export class ResultScene extends Phaser.Scene {
       burst.setDepth(DEPTH.overlay + 2);
       burst.explode(data.rank === 'S' ? 24 : 14);
       this.time.delayedCall(900, () => burst.destroy());
+    } else {
+      this.buildTungTungBonkStage(badgeX, badgeY);
     }
 
     // --- Bottom High-Contrast Action Buttons ---
@@ -407,6 +410,158 @@ export class ResultScene extends Phaser.Scene {
         if (!isModalOpen()) void this.forgeNextVault();
       });
     }
+  }
+
+  /**
+   * Looping pixel-art comedy lose animation: Tung Tung Tung Sahur dashes in
+   * with his wooden bat and BONKS the dizzy hero across the mini-stage!
+   */
+  private buildTungTungBonkStage(cx: number, cy: number): void {
+    const stageW = 224;
+    const stageH = 166;
+    const floorY = cy + 44;
+
+    const box = this.add
+      .rectangle(cx, cy - 4, stageW, stageH, 0x160a1d, 0.96)
+      .setOrigin(0.5)
+      .setStrokeStyle(2, 0xfb7185, 0.9)
+      .setDepth(DEPTH.overlay);
+    void box;
+
+    // Floor strip inside the mini-stage
+    this.add
+      .rectangle(cx, floorY + 14, stageW - 8, 20, 0x2a1438, 1)
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
+    this.add
+      .rectangle(cx, floorY + 4, stageW - 8, 2, 0xf43f5e, 0.85)
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay);
+
+    const caption = this.add
+      .text(cx, cy + 92, 'TUNG TUNG TUNG SAHUR!', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#fde047',
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay + 1);
+    void caption;
+
+    const victimX = cx - 44;
+    const hero = this.add
+      .sprite(victimX, floorY - 22, TEX.hero, 7)
+      .setScale(1.35)
+      .setDepth(DEPTH.overlay + 1);
+
+    const tungStartX = cx + 82;
+    const tung = this.add
+      .sprite(tungStartX, floorY - 34, TEX.tungtung, 0)
+      .setScale(1.05)
+      .setDepth(DEPTH.overlay + 2);
+
+    const shout = this.add
+      .text(cx, cy - 64, '', {
+        fontFamily: GAME.FONT,
+        fontSize: '20px',
+        fontStyle: 'bold',
+        color: '#fde047',
+        stroke: '#881337',
+        strokeThickness: 5,
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.overlay + 3);
+
+    const playBonkCycle = (withAudio: boolean) => {
+      if (!this.sys.isActive()) return;
+      this.tweens.killTweensOf([hero, tung, shout]);
+
+      hero.setPosition(victimX, floorY - 22).setAngle(0).setScale(1.35).setFrame(7);
+      tung.setPosition(tungStartX, floorY - 34).setFrame(0);
+      shout.setText('TUNG TUNG...').setPosition(cx + 12, cy - 64).setScale(0.9).setAlpha(1);
+
+      if (withAudio) synth.play('tungtung');
+
+      let step = 0;
+      const runAnim = this.time.addEvent({
+        delay: 95,
+        repeat: 4,
+        callback: () => {
+          if (!tung.active) return;
+          step = 1 - step;
+          tung.setFrame(step);
+        },
+      });
+
+      // Tung Tung dashes left toward hero
+      this.tweens.add({
+        targets: tung,
+        x: victimX + 46,
+        duration: 460,
+        ease: 'Cubic.easeIn',
+        onComplete: () => {
+          runAnim.remove(false);
+          if (!this.sys.isActive()) return;
+
+          // WHACK! Wooden bat swing frame 2 + comic BONK!
+          tung.setFrame(2);
+          if (withAudio) synth.play('bonk');
+
+          shout.setText('BONK!!').setPosition(victimX + 8, cy - 58).setScale(0.4);
+          this.tweens.add({
+            targets: shout,
+            scale: 1.35,
+            duration: 180,
+            ease: 'Back.easeOut',
+          });
+
+          // Star burst on impact
+          const burst = this.add.particles(victimX + 6, floorY - 30, TEX.particle, {
+            speed: { min: 45, max: 145 },
+            angle: { min: 190, max: 350 },
+            lifespan: 480,
+            scale: { start: 0.85, end: 0 },
+            alpha: { start: 1, end: 0 },
+            tint: 0xfde047,
+            emitting: false,
+          });
+          burst.setDepth(DEPTH.overlay + 3);
+          burst.explode(14);
+          this.time.delayedCall(600, () => burst.destroy());
+
+          // Knock dizzy hero flying left with comic spin & squash
+          this.tweens.add({
+            targets: hero,
+            x: victimX - 42,
+            y: floorY - 40,
+            angle: -95,
+            scaleX: 1.5,
+            scaleY: 1.05,
+            duration: 210,
+            ease: 'Cubic.easeOut',
+            yoyo: false,
+            onComplete: () => {
+              this.tweens.add({
+                targets: hero,
+                y: floorY - 12,
+                scaleX: 1.35,
+                scaleY: 1.35,
+                duration: 220,
+                ease: 'Bounce.easeOut',
+              });
+            },
+          });
+        },
+      });
+    };
+
+    playBonkCycle(true);
+    this.time.addEvent({
+      delay: 2800,
+      loop: true,
+      callback: () => playBonkCycle(false),
+    });
   }
 
   private startNext(levelId: string): void {
