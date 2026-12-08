@@ -6,8 +6,11 @@ import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
+import type { CheckpointNode } from '@/entities/CheckpointNode';
+import type { CipherShard } from '@/entities/CipherShard';
 import type { Coin } from '@/entities/Coin';
 import type { Enemy } from '@/entities/Enemy';
+import { GlitchSentinel } from '@/entities/enemies/GlitchSentinel';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { PhaseBlock } from '@/entities/PhaseBlock';
@@ -24,10 +27,13 @@ import type { LevelDef, RunResult } from '@/types';
 
 export interface WorldGroups {
   coins: Phaser.Physics.Arcade.Group;
+  shards: Phaser.Physics.Arcade.Group;
+  checkpoints: Phaser.Physics.Arcade.StaticGroup;
   enemies: Phaser.Physics.Arcade.Group;
   npcs: Phaser.Physics.Arcade.StaticGroup;
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
+  lasers: Phaser.Physics.Arcade.StaticGroup;
   platforms: Phaser.Physics.Arcade.Group;
   phaseBlocks: Phaser.Physics.Arcade.StaticGroup;
 }
@@ -95,10 +101,13 @@ export class GameScene extends Phaser.Scene {
 
     this.groups = {
       coins: this.physics.add.group({ allowGravity: false }),
+      shards: this.physics.add.group({ allowGravity: false }),
+      checkpoints: this.physics.add.staticGroup(),
       enemies: this.physics.add.group(),
       npcs: this.physics.add.staticGroup(),
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
+      lasers: this.physics.add.staticGroup(),
       platforms: this.physics.add.group({ allowGravity: false }),
       phaseBlocks: this.physics.add.staticGroup(),
     };
@@ -212,12 +221,24 @@ export class GameScene extends Phaser.Scene {
       this.handleCoin(object as Coin);
     });
 
+    this.physics.add.overlap(this.player, this.groups.shards, (_p, object) => {
+      this.handleShard(object as CipherShard);
+    });
+
+    this.physics.add.overlap(this.player, this.groups.checkpoints, (_p, object) => {
+      this.handleCheckpoint(object as CheckpointNode);
+    });
+
     this.physics.add.overlap(this.player, this.groups.enemies, (_p, object) => {
       this.handleEnemy(object as Enemy);
     });
 
     this.physics.add.overlap(this.player, this.groups.hazards, () => {
       this.killPlayer();
+    });
+
+    this.physics.add.overlap(this.player, this.groups.lasers, (_p, object) => {
+      this.handleLaser(object as Phaser.GameObjects.Rectangle);
     });
 
     this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
@@ -258,11 +279,39 @@ export class GameScene extends Phaser.Scene {
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
+  private handleShard(shard: CipherShard): void {
+    if (!shard.collect()) return;
+    if (gameState.addShard(shard.shardId)) {
+      this.burst(shard.x, shard.y, 0x00f5d4, 14);
+      bus.emit('toast', {
+        text: `Cipher Shard ${gameState.levelShards}/${gameState.totalLevelShards} decrypted (+50)`,
+      });
+    }
+  }
+
+  private handleCheckpoint(node: CheckpointNode): void {
+    if (!node.activate()) return;
+    gameState.setCheckpoint({ x: node.tileX, y: node.tileY });
+    this.burst(node.x, node.y - 32, 0x00f5d4, 14);
+    bus.emit('toast', { text: 'Signal Beacon locked — checkpoint saved!' });
+  }
+
+  private handleLaser(beam: Phaser.GameObjects.Rectangle): void {
+    const beamBody = beam.body as Phaser.Physics.Arcade.StaticBody | null;
+    if (!beamBody?.enable) return;
+    if (!this.player.hurt(beam.x, this.time.now)) return;
+    this.burst(this.player.x, this.player.y, 0xff3b6b, 8);
+    this.cameras.main.shake(90, 0.005);
+    if (!gameState.loseLife()) this.gameOver();
+  }
+
   private handleEnemy(enemy: Enemy): void {
     if (!enemy.alive) return;
 
     const player = this.player;
-    const stomping = player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
+    const shielded = enemy instanceof GlitchSentinel && enemy.isShielded;
+    const stomping =
+      !shielded && player.body.velocity.y > 40 && player.body.bottom <= enemy.body.top + 18;
 
     if (stomping) {
       enemy.kill();
@@ -272,6 +321,10 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.shake(70, 0.0035);
       this.triggerHitstop(45);
       return;
+    }
+
+    if (shielded && player.body.velocity.y > 40) {
+      bus.emit('toast', { text: 'Shield active! Press E to flip Polarity before stomping.' });
     }
 
     if (!player.hurt(enemy.x, this.time.now)) return;

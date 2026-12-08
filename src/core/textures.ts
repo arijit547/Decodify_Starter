@@ -28,6 +28,12 @@ export const TEX = {
   tileOneway: 'tile-oneway',
   phase0: 'phase-0',
   phase1: 'phase-1',
+  shard: 'shard',
+  checkpointOff: 'checkpoint-off',
+  checkpointOn: 'checkpoint-on',
+  laserEmitter: 'laser-emitter',
+  drone: 'drone',
+  sentinel: 'sentinel',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -379,30 +385,28 @@ function drawHero(ctx: Ctx): void {
     ctx.fill();
     ctx.fillRect(ox + 21, 18 + bob, 5, 3);
 
-    // eyes
-    ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 13, 12.5 + bob, 2.9);
+    // cyber visor + glowing packet eyes
+    ctx.fillStyle = '#0f1c2e';
+    rounded(ctx, ox + 10, 9.5 + bob, 13, 6.2, 2.5);
     ctx.fill();
-    circle(ctx, ox + 20, 12.5 + bob, 2.9);
-    ctx.fill();
-
     if (hurt) {
-      ctx.strokeStyle = ink;
+      ctx.strokeStyle = '#ff6b6b';
       ctx.lineWidth = 1.4;
-      [13, 20].forEach((x) => {
+      [13.5, 19.5].forEach((x) => {
         ctx.beginPath();
-        ctx.moveTo(ox + x - 1.6, 11 + bob);
-        ctx.lineTo(ox + x + 1.6, 14.2 + bob);
-        ctx.moveTo(ox + x + 1.6, 11 + bob);
-        ctx.lineTo(ox + x - 1.6, 14.2 + bob);
+        ctx.moveTo(ox + x - 1.5, 11 + bob);
+        ctx.lineTo(ox + x + 1.5, 14 + bob);
+        ctx.moveTo(ox + x + 1.5, 11 + bob);
+        ctx.lineTo(ox + x - 1.5, 14 + bob);
         ctx.stroke();
       });
     } else {
-      ctx.fillStyle = ink;
-      circle(ctx, ox + 14, 13.2 + bob, 1.3);
-      ctx.fill();
-      circle(ctx, ox + 21, 13.2 + bob, 1.3);
-      ctx.fill();
+      ctx.fillStyle = '#36e6ff';
+      ctx.fillRect(ox + 12, 11.4 + bob, 3, 2.6);
+      ctx.fillRect(ox + 18, 11.4 + bob, 3, 2.6);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ox + 12.5, 11.4 + bob, 1, 1);
+      ctx.fillRect(ox + 18.5, 11.4 + bob, 1, 1);
     }
 
     // arms
@@ -461,6 +465,127 @@ function drawPhaseBlock(ctx: Ctx, bit: 0 | 1): void {
   }
 }
 
+function drawShard(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 24, 24);
+  ctx.beginPath();
+  ctx.moveTo(12, 1);
+  ctx.lineTo(22, 12);
+  ctx.lineTo(12, 23);
+  ctx.lineTo(2, 12);
+  ctx.closePath();
+  ctx.fillStyle = '#00d9ff';
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(12, 5);
+  ctx.lineTo(18, 12);
+  ctx.lineTo(12, 19);
+  ctx.lineTo(6, 12);
+  ctx.closePath();
+  ctx.fillStyle = '#a8fff5';
+  ctx.fill();
+}
+
+function drawCheckpoint(ctx: Ctx, lit: boolean): void {
+  ctx.clearRect(0, 0, 32, 48);
+  // Base pedestal
+  ctx.fillStyle = '#2d3748';
+  rounded(ctx, 5, 41, 22, 7, 2);
+  ctx.fill();
+  // Mast
+  ctx.fillStyle = lit ? '#a8fff5' : '#64748b';
+  ctx.fillRect(14, 14, 4, 28);
+  // Signal core diamond
+  ctx.beginPath();
+  ctx.moveTo(16, 2);
+  ctx.lineTo(25, 11);
+  ctx.lineTo(16, 20);
+  ctx.lineTo(7, 11);
+  ctx.closePath();
+  ctx.fillStyle = lit ? '#00f5d4' : '#334155';
+  ctx.fill();
+  ctx.strokeStyle = lit ? '#ffffff' : '#94a3b8';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  if (lit) {
+    circle(ctx, 16, 11, 3.2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+  }
+}
+
+function drawLaserEmitter(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#2b303c';
+  rounded(ctx, 3, 21, 26, 11, 3);
+  ctx.fill();
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(8, 16, 16, 6);
+  ctx.fillStyle = '#ff3b6b';
+  rounded(ctx, 10, 13, 12, 5, 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffd166';
+  ctx.fillRect(13, 14, 6, 2);
+}
+
+function drawDrone(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+  const frame = (ox: number, wingShift: number) => {
+    // Rotors / wings
+    ctx.fillStyle = '#36e6ff';
+    ctx.fillRect(ox + 2, 7 + wingShift, 9, 3);
+    ctx.fillRect(ox + 21, 7 - wingShift, 9, 3);
+    // Chassis
+    ctx.fillStyle = '#1e293b';
+    rounded(ctx, ox + 7, 10, 18, 13, 6);
+    ctx.fill();
+    ctx.strokeStyle = '#36e6ff';
+    ctx.lineWidth = 1.4;
+    rounded(ctx, ox + 7, 10, 18, 13, 6);
+    ctx.stroke();
+    // Glowing scanner eye
+    circle(ctx, ox + 16, 16, 4);
+    ctx.fillStyle = '#ff5ca8';
+    ctx.fill();
+    circle(ctx, ox + 17, 15, 1.5);
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+  };
+  frame(0, 0);
+  frame(32, 2);
+}
+
+function drawSentinel(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 64, 32);
+  const frame = (ox: number, step: number) => {
+    // Armored body
+    ctx.fillStyle = '#311b47';
+    rounded(ctx, ox + 5, 7, 22, 21, 5);
+    ctx.fill();
+    ctx.strokeStyle = '#ff5ca8';
+    ctx.lineWidth = 1.5;
+    rounded(ctx, ox + 5, 7, 22, 21, 5);
+    ctx.stroke();
+    // Visor slit
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(ox + 8, 13, 16, 5);
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(ox + 10 + step, 14, 5, 3);
+    ctx.fillRect(ox + 17 + step, 14, 5, 3);
+    // Treads
+    ctx.fillStyle = '#64748b';
+    rounded(ctx, ox + 6 + step, 27, 8, 4, 2);
+    ctx.fill();
+    rounded(ctx, ox + 18 - step, 27, 8, 4, 2);
+    ctx.fill();
+  };
+  frame(0, -1);
+  frame(32, 1);
+}
+
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
@@ -469,6 +594,12 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.tileOneway, 32, 32, drawOneway);
   makeCanvas(scene, TEX.phase0, 32, 32, (ctx) => drawPhaseBlock(ctx, 0));
   makeCanvas(scene, TEX.phase1, 32, 32, (ctx) => drawPhaseBlock(ctx, 1));
+  makeCanvas(scene, TEX.shard, 24, 24, drawShard);
+  makeCanvas(scene, TEX.checkpointOff, 32, 48, (ctx) => drawCheckpoint(ctx, false));
+  makeCanvas(scene, TEX.checkpointOn, 32, 48, (ctx) => drawCheckpoint(ctx, true));
+  makeCanvas(scene, TEX.laserEmitter, 32, 32, drawLaserEmitter);
+  makeCanvas(scene, TEX.drone, 64, 32, drawDrone);
+  makeCanvas(scene, TEX.sentinel, 64, 32, drawSentinel);
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
@@ -489,6 +620,8 @@ export function createGameTextures(scene: Phaser.Scene): void {
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
 
   addStripFrames(scene, TEX.walker, 2, 32);
+  addStripFrames(scene, TEX.drone, 2, 32);
+  addStripFrames(scene, TEX.sentinel, 2, 32);
 }
 
 function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {
