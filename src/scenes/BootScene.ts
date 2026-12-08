@@ -5,7 +5,7 @@ import { resolveTheme } from '@/config/theme';
 import { registerAnimations } from '@/core/animations';
 import { createBackground } from '@/core/background';
 import { synth } from '@/core/synth';
-import { createGameTextures } from '@/core/textures';
+import { createGameTextures, TEX } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
 import { profileManager } from '@/systems/ProfileManager';
 import { save } from '@/systems/SaveManager';
@@ -31,7 +31,8 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
-    // All sprites & audio are procedurally generated for zero-dependency reliability.
+    // Load the user's transparent Tung Tung Tung Sahur sprite for the instant Game Over jumpscare.
+    this.load.image(TEX.tungtungImg, 'assets/tungtung.png');
   }
 
   create(): void {

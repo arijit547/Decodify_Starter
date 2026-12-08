@@ -45,6 +45,7 @@ export const TEX = {
   trapLaunch: 'trap-launch',
   deathMark: 'death-mark',
   tungtung: 'tungtung',
+  tungtungImg: 'tungtung-real',
 } as const;
 
 /** The hero sheet is 8 frames of 48×48 full-human sprites, laid out left to right. */

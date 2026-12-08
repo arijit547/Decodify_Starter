@@ -492,20 +492,22 @@ export class GameScene extends Phaser.Scene {
     const alive = gameState.loseLife();
     this.shakeCamera(140, 0.009);
 
-    this.time.delayedCall(780, () => {
-      if (alive) {
-        gameState.restoreOnDeath();
-        this.scene.restart({ levelId: this.levelDef.id, respawn: true });
-      } else {
-        this.gameOver();
-      }
+    if (!alive) {
+      // Instant transition to the full-screen Tung Tung Tung Sahur surprise lose screen!
+      this.gameOver();
+      return;
+    }
+
+    this.time.delayedCall(620, () => {
+      gameState.restoreOnDeath();
+      this.scene.restart({ levelId: this.levelDef.id, respawn: true });
     });
   }
 
   private gameOver(): void {
     if (this.finished) return;
     this.dying = true;
-    this.time.delayedCall(120, () => this.finishRun('gameover'));
+    this.finishRun('gameover');
   }
 
   private completeLevel(): void {

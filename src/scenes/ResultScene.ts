@@ -65,35 +65,32 @@ export class ResultScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay - 3);
 
     // --- Header Banner ---
-    this.add
-      .text(
-        GAME.WIDTH / 2,
-        46,
-        complete ? 'PHASE COMPLETE // DECRYPTED' : 'GAME OVER // TUNG TUNG TUNG SAHUR!',
-        {
+    if (complete) {
+      this.add
+        .text(GAME.WIDTH / 2, 46, 'PHASE COMPLETE // DECRYPTED', {
           fontFamily: GAME.FONT,
           fontSize: '34px',
           fontStyle: 'bold',
-          color: complete ? accentCss : '#fde047',
+          color: accentCss,
           stroke: '#060c18',
           strokeThickness: 8,
-        },
-      )
-      .setOrigin(0.5)
-      .setDepth(DEPTH.overlay);
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
 
-    const sectorSubtitle = `${level?.id.toUpperCase() ?? data.levelId} · ${level?.name ?? 'Unknown Sector'}${
-      rankInfo ? `   —   ${rankInfo.label}` : '   —   OUT OF INTEGRITY'
-    }`;
-    this.add
-      .text(GAME.WIDTH / 2, 84, sectorSubtitle, {
-        fontFamily: GAME.MONO,
-        fontSize: '13px',
-        fontStyle: 'bold',
-        color: '#e2eeff',
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.overlay);
+      const sectorSubtitle = `${level?.id.toUpperCase() ?? data.levelId} · ${level?.name ?? 'Unknown Sector'}${
+        rankInfo ? `   —   ${rankInfo.label}` : ''
+      }`;
+      this.add
+        .text(GAME.WIDTH / 2, 84, sectorSubtitle, {
+          fontFamily: GAME.MONO,
+          fontSize: '13px',
+          fontStyle: 'bold',
+          color: '#e2eeff',
+        })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.overlay);
+    }
 
     if (complete) {
       // --- Center Cyber Decryption Report Card (Victory Screen) ---
@@ -272,7 +269,7 @@ export class ResultScene extends Phaser.Scene {
     }
 
     // --- Bottom High-Contrast Action Buttons ---
-    const btnY = 434;
+    const btnY = complete ? 434 : 466;
     if (isAiVault) {
       new Button(this, GAME.WIDTH / 2 - 224, btnY, '◆  FORGE NEW VAULT', {
         width: 248,
@@ -406,103 +403,136 @@ export class ResultScene extends Phaser.Scene {
   }
 
   /**
-   * Dedicated full-screen Game Over cutscene screen:
-   * Tall skinny-legged Tung Tung Tung Sahur sprints onto the wide spotlight stage
-   * and repeatedly whacks ("bari martese!") the dizzy hero with his wooden bat!
+   * Unframed FULL-SCREEN instant surprise Game Over jumpscare!
+   * The real Tung Tung Tung Sahur bursts right across the entire 960×540 canvas
+   * the millisecond you lose and repeatedly whacks your hero!
    */
   private buildFullLoseCutscene(data: RunResult): void {
     const cx = GAME.WIDTH / 2;
-    const stageY = 232;
-    const stageW = 760;
-    const stageH = 244;
-    const floorY = stageY + 84;
+    const floorY = 392;
 
-    // Wide cinematic arena backdrop
-    const stageBg = this.add
-      .rectangle(cx, stageY, stageW, stageH, 0x13091a, 0.96)
-      .setOrigin(0.5)
-      .setStrokeStyle(2.5, 0xf43f5e, 0.95)
-      .setDepth(DEPTH.overlay - 2);
-    void stageBg;
+    // Full-screen comic anime radial speed-lines (NO inner box/frame!)
+    const bgLines = this.add.graphics().setDepth(DEPTH.overlay - 2);
+    bgLines.fillStyle(0x160718, 0.86);
+    bgLines.fillRect(0, 0, GAME.WIDTH, GAME.HEIGHT);
 
-    // Overhead spotlight cone illuminating the bonk zone
-    const spot = this.add.graphics().setDepth(DEPTH.overlay - 1);
-    spot.fillStyle(0xfde047, 0.08);
-    spot.fillTriangle(cx - 40, stageY - stageH / 2 + 4, cx - 220, floorY, cx + 180, floorY);
+    // Dramatic starburst speed rays radiating from center of full screen
+    const rayCount = 24;
+    for (let i = 0; i < rayCount; i++) {
+      const a0 = (i / rayCount) * Math.PI * 2;
+      const a1 = a0 + (Math.PI / rayCount) * 0.7;
+      bgLines.fillStyle(i % 2 === 0 ? 0xf43f5e : 0xfde047, i % 2 === 0 ? 0.1 : 0.06);
+      bgLines.fillTriangle(
+        cx,
+        245,
+        cx + Math.cos(a0) * 680,
+        245 + Math.sin(a0) * 680,
+        cx + Math.cos(a1) * 680,
+        245 + Math.sin(a1) * 680,
+      );
+    }
 
-    // Stage floor + glowing crimson edge
+    // Full-width glowing arena floor spanning the entire 960px screen
     this.add
-      .rectangle(cx, floorY + 18, stageW - 6, 34, 0x261133, 1)
+      .rectangle(cx, floorY + 74, GAME.WIDTH, 148, 0x0b0714, 0.92)
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay - 1);
     this.add
-      .rectangle(cx, floorY + 1, stageW - 6, 3, 0xfb7185, 0.95)
+      .rectangle(cx, floorY, GAME.WIDTH, 4, 0xf43f5e, 0.95)
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    // Compact run summary bar cleanly below the cutscene stage
-    const statsBar = this.add
-      .rectangle(cx, 376, stageW, 34, 0x0b1526, 0.95)
+    // Floating top title (zero borders/boxes)
+    const banner = this.add
+      .text(cx, 44, 'TUNG TUNG TUNG SAHUR!!', {
+        fontFamily: GAME.FONT,
+        fontSize: '42px',
+        fontStyle: 'bold',
+        color: '#fde047',
+        stroke: '#7f1d1d',
+        strokeThickness: 9,
+      })
       .setOrigin(0.5)
-      .setStrokeStyle(1.5, 0x38bdf8, 0.6)
-      .setDepth(DEPTH.overlay);
-    void statsBar;
+      .setDepth(DEPTH.overlay + 3)
+      .setScale(1.45);
+    this.tweens.add({
+      targets: banner,
+      scale: 1,
+      duration: 210,
+      ease: 'Back.easeOut',
+    });
 
+    // Floating compact telemetry bar cleanly near the floor
     this.add
       .text(
         cx,
-        376,
-        `RUNNER: ${profileManager.name}    ·    SCORE: ${data.score} PTS    ·    COINS: ${data.coins}    ·    SHARDS: ${data.shards ?? 0}/${data.totalShards ?? 3}    ·    DEATHS: ${data.deaths ?? 0}`,
+        416,
+        `${profileManager.name}   ·   SCORE ${data.score}   ·   COINS ${data.coins}   ·   SHARDS ${data.shards ?? 0}/${data.totalShards ?? 3}   ·   DEATHS ${data.deaths ?? 0}`,
         {
           fontFamily: GAME.MONO,
           fontSize: '12px',
           fontStyle: 'bold',
-          color: '#e2eeff',
+          color: '#f8fafc',
+          backgroundColor: '#091224cc',
+          padding: { x: 14, y: 5 },
         },
       )
       .setOrigin(0.5)
-      .setDepth(DEPTH.overlay + 1);
-
-    const heroHomeX = cx - 95;
-    const heroY = floorY - 40;
-    const hero = this.add
-      .sprite(heroHomeX, heroY, TEX.hero, 7)
-      .setScale(1.9)
-      .setDepth(DEPTH.overlay + 1);
-
-    const tungStartX = cx + 295;
-    const tungHitX = heroHomeX + 94;
-    const tungY = floorY - 76;
-    const tung = this.add
-      .sprite(tungStartX, tungY, TEX.tungtung, 0)
-      .setScale(1.48)
       .setDepth(DEPTH.overlay + 2);
 
+    // Giant dizzy hero standing open on the full-screen floor
+    const heroHomeX = cx - 105;
+    const heroY = floorY - 56;
+    const hero = this.add
+      .sprite(heroHomeX, heroY, TEX.hero, 7)
+      .setScale(2.5)
+      .setDepth(DEPTH.overlay + 1);
+
+    // Use the user's real transparent Tung Tung PNG (fallback to procedural if missing)
+    const useRealPng = this.textures.exists(TEX.tungtungImg);
+    const tungKey = useRealPng ? TEX.tungtungImg : TEX.tungtung;
+    const tungStartX = GAME.WIDTH + 140;
+    const tungHitX = heroHomeX + 148;
+    const tungY = floorY - 126;
+
+    const tung = this.add
+      .sprite(tungStartX, tungY, tungKey, useRealPng ? undefined : 0)
+      .setDepth(DEPTH.overlay + 2);
+
+    if (useRealPng) {
+      // Scale user's transparent Tung Tung PNG to a massive, unmistakable 270px tall!
+      const h = tung.height || 400;
+      tung.setScale(270 / h);
+    } else {
+      tung.setScale(2.1);
+    }
+    const baseTungScale = tung.scaleX;
+
     const shout = this.add
-      .text(cx, stageY - 82, '', {
+      .text(cx, 118, '', {
         fontFamily: GAME.FONT,
-        fontSize: '30px',
+        fontSize: '46px',
         fontStyle: 'bold',
         color: '#fde047',
         stroke: '#881337',
-        strokeThickness: 7,
+        strokeThickness: 9,
       })
       .setOrigin(0.5)
-      .setDepth(DEPTH.overlay + 4);
+      .setDepth(DEPTH.overlay + 5);
 
     const explodeStars = (x: number, y: number, count: number) => {
       const burst = this.add.particles(x, y, TEX.particle, {
-        speed: { min: 70, max: 210 },
-        angle: { min: 170, max: 360 },
-        lifespan: 520,
-        scale: { start: 1.0, end: 0 },
+        speed: { min: 90, max: 300 },
+        angle: { min: 150, max: 360 },
+        lifespan: 540,
+        scale: { start: 1.25, end: 0 },
         alpha: { start: 1, end: 0 },
-        tint: 0xfde047,
+        tint: [0xfde047, 0xff5ca8, 0xffffff],
         emitting: false,
       });
-      burst.setDepth(DEPTH.overlay + 4);
+      burst.setDepth(DEPTH.overlay + 5);
       burst.explode(count);
-      this.time.delayedCall(650, () => burst.destroy());
+      this.time.delayedCall(680, () => burst.destroy());
     };
 
     const deliverWhack = (
@@ -512,113 +542,126 @@ export class ResultScene extends Phaser.Scene {
       onDone?: () => void,
     ) => {
       if (!this.sys.isActive()) return;
-      // Frame 2: Wind up wooden bat HIGH overhead!
-      tung.setFrame(2);
-      this.time.delayedCall(180, () => {
-        if (!this.sys.isActive()) return;
-        // Frame 3: SMASH DOWN ("BARI MARA!")
-        tung.setFrame(3);
-        if (withAudio) synth.play('bonk');
-        this.cameras.main.shake(110, 0.005);
-        explodeStars(hero.x + 12, heroY - 12, knockAway ? 22 : 12);
 
-        shout.setText(label).setPosition(hero.x + 18, stageY - 74).setScale(0.35).setAlpha(1);
-        this.tweens.add({
-          targets: shout,
-          scale: knockAway ? 1.35 : 1.15,
-          duration: 160,
-          ease: 'Back.easeOut',
-        });
+      // Fast dramatic lean-back windup (95ms) -> EXPLOSIVE BAT LUNGE!
+      if (!useRealPng) tung.setFrame(2);
+      this.tweens.add({
+        targets: tung,
+        angle: 16,
+        x: tungHitX + 26,
+        scaleX: baseTungScale * 1.06,
+        scaleY: baseTungScale * 0.96,
+        duration: 95,
+        ease: 'Quad.easeOut',
+        onComplete: () => {
+          if (!this.sys.isActive()) return;
+          if (!useRealPng) tung.setFrame(3);
+          this.tweens.add({
+            targets: tung,
+            angle: -20,
+            x: tungHitX - 30,
+            scaleX: baseTungScale * 1.14,
+            scaleY: baseTungScale * 0.92,
+            duration: 85,
+            ease: 'Back.easeOut',
+          });
 
-        if (knockAway) {
-          // Final heavy whack sends the dizzy hero tumbling left across the stage!
+          if (withAudio) synth.play('bonk');
+          this.cameras.main.shake(150, knockAway ? 0.014 : 0.008);
+          if (knockAway) this.cameras.main.flash(140, 255, 224, 120);
+          explodeStars(hero.x + 18, heroY - 20, knockAway ? 32 : 16);
+
+          shout.setText(label).setPosition(hero.x + 28, 122).setScale(0.3).setAlpha(1);
           this.tweens.add({
-            targets: hero,
-            x: cx - 265,
-            y: heroY - 36,
-            angle: -180,
-            scaleX: 2.1,
-            scaleY: 1.4,
-            duration: 300,
-            ease: 'Cubic.easeOut',
-            onComplete: () => {
-              this.tweens.add({
-                targets: hero,
-                y: floorY - 22,
-                angle: -90,
-                scaleX: 1.9,
-                scaleY: 1.9,
-                duration: 240,
-                ease: 'Bounce.easeOut',
-                onComplete: () => onDone?.(),
-              });
-            },
+            targets: shout,
+            scale: knockAway ? 1.38 : 1.15,
+            duration: 130,
+            ease: 'Back.easeOut',
           });
-        } else {
-          // Squash & wobble bounce on each bat hit!
-          this.tweens.add({
-            targets: hero,
-            scaleX: 2.35,
-            scaleY: 1.3,
-            x: hero.x - 12,
-            duration: 90,
-            yoyo: true,
-            ease: 'Quad.easeOut',
-            onComplete: () => onDone?.(),
-          });
-        }
+
+          if (knockAway) {
+            this.tweens.add({
+              targets: hero,
+              x: 90,
+              y: heroY - 65,
+              angle: -280,
+              scaleX: 2.8,
+              scaleY: 1.7,
+              duration: 280,
+              ease: 'Cubic.easeOut',
+              onComplete: () => {
+                this.tweens.add({
+                  targets: hero,
+                  y: floorY - 30,
+                  angle: -90,
+                  scaleX: 2.5,
+                  scaleY: 2.5,
+                  duration: 230,
+                  ease: 'Bounce.easeOut',
+                  onComplete: () => onDone?.(),
+                });
+              },
+            });
+          } else {
+            this.tweens.add({
+              targets: hero,
+              scaleX: 3.1,
+              scaleY: 1.6,
+              x: hero.x - 18,
+              duration: 80,
+              yoyo: true,
+              ease: 'Quad.easeOut',
+              onComplete: () => {
+                this.time.delayedCall(90, () => onDone?.());
+              },
+            });
+          }
+        },
       });
     };
 
-    const runCutsceneLoop = (withAudio: boolean) => {
+    const runSurpriseSequence = (withAudio: boolean) => {
       if (!this.sys.isActive()) return;
       this.tweens.killTweensOf([hero, tung, shout]);
 
-      hero.setPosition(heroHomeX, heroY).setAngle(0).setScale(1.9).setFrame(7);
-      tung.setPosition(tungStartX, tungY).setFrame(0);
-      shout.setText('TUNG! TUNG! TUNG!').setPosition(cx + 80, stageY - 82).setScale(0.95).setAlpha(1);
+      hero.setPosition(heroHomeX, heroY).setAngle(0).setScale(2.5).setFrame(7);
+      tung
+        .setPosition(tungStartX, tungY)
+        .setAngle(-8)
+        .setScale(baseTungScale * 1.15);
+      shout.setText('').setAlpha(0);
 
-      if (withAudio) synth.play('tungtung');
+      if (withAudio) {
+        synth.play('tungtung');
+        this.cameras.main.flash(110, 255, 80, 120);
+      }
 
-      // Fast long-legged sprint frames (0 <-> 1)
-      let stride = 0;
-      const runEvt = this.time.addEvent({
-        delay: 85,
-        repeat: 6,
-        callback: () => {
-          if (!tung.active) return;
-          stride = 1 - stride;
-          tung.setFrame(stride);
-        },
-      });
-
+      // LIGHTNING-FAST SURPRISE JUMPSCARE ENTRY (`155ms`!)
       this.tweens.add({
         targets: tung,
         x: tungHitX,
-        duration: 560,
-        ease: 'Cubic.easeIn',
+        y: tungY,
+        scaleX: baseTungScale,
+        scaleY: baseTungScale,
+        duration: 155,
+        ease: 'Cubic.easeOut',
         onComplete: () => {
-          runEvt.remove(false);
           if (!this.sys.isActive()) return;
-          // 3-hit comedy whacking sequence ("Tung Tung ore bari martese!")
-          deliverWhack('BONK!', withAudio, false, () => {
-            this.time.delayedCall(220, () => {
-              deliverWhack('THWACK!', withAudio, false, () => {
-                this.time.delayedCall(220, () => {
-                  deliverWhack('MEGA BONK!!', withAudio, true);
-                });
-              });
+          deliverWhack('BONK!!', withAudio, false, () => {
+            deliverWhack('THWACK!!', withAudio, false, () => {
+              deliverWhack('MEGA BONK!!', withAudio, true);
             });
           });
         },
       });
     };
 
-    runCutsceneLoop(true);
+    // Fires IMMEDIATELY at 0ms on scene enter!
+    runSurpriseSequence(true);
     this.time.addEvent({
-      delay: 3900,
+      delay: 3200,
       loop: true,
-      callback: () => runCutsceneLoop(false),
+      callback: () => runSurpriseSequence(false),
     });
   }
 
