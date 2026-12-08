@@ -69,6 +69,7 @@ describe('DevilTrapDirector — fully randomized, fair Level Devil trap planner'
     expect(seenKinds.has('saw')).toBe(true);
     expect(seenKinds.has('launch')).toBe(true);
     expect(seenKinds.has('fakedoor')).toBe(true);
+    expect(seenKinds.has('shift')).toBe(false);
 
     // Every stage with flat floor guarantees at least 1 splitting ground pit trap
     const plan12 = planDevilTraps(WORLDS[0].levels[1], 1234, 'devil');

@@ -186,32 +186,26 @@ export function planDevilTraps(
     let dx: number | undefined;
     let ceilingY: number | undefined;
 
-    if (roll < 0.16 && cand.canPitSplit && pitCount < maxPits) {
+    if (roll < 0.18 && cand.canPitSplit && pitCount < maxPits) {
       kind = 'pit';
       pitCount += 1;
-    } else if (roll < 0.33) {
+    } else if (roll < 0.38) {
       kind = 'popspike';
-    } else if (roll < 0.48) {
+    } else if (roll < 0.55) {
       kind = 'crumble';
-    } else if (roll < 0.61 && cand.hasHighCeiling) {
+    } else if (roll < 0.70 && cand.hasHighCeiling) {
       kind = 'drop';
       ceilingY = Math.max(2, cand.ty - 4);
-    } else if (roll < 0.74 && cand.flatRun) {
+    } else if (roll < 0.83 && cand.flatRun) {
       kind = 'saw';
       dx = rand() < 0.5 ? 5 : -5;
-    } else if (roll < 0.85 && cand.hasHighCeiling) {
+    } else if (roll < 0.93 && cand.hasHighCeiling) {
       kind = 'launch';
-    } else if (roll < 0.92 && !hasFakeDoor && def.id !== '1-1' && cand.tx > width * 0.35 && cand.tx < width * 0.8) {
+    } else if (!hasFakeDoor && def.id !== '1-1' && cand.tx > width * 0.35 && cand.tx < width * 0.8) {
       kind = 'fakedoor';
       hasFakeDoor = true;
     } else {
-      kind = 'shift';
-      const canRight = kindAt(cand.tx + 2, cand.ty + 1) === 'solid' && kindAt(cand.tx + 2, cand.ty) === null;
-      const canLeft = kindAt(cand.tx - 2, cand.ty + 1) === 'solid' && kindAt(cand.tx - 2, cand.ty) === null;
-      if (canLeft && canRight) dx = rand() < 0.5 ? -2 : 2;
-      else if (canLeft) dx = -2;
-      else if (canRight) dx = 2;
-      else kind = 'popspike';
+      kind = 'popspike';
     }
 
     chosen.push({ kind, tx: cand.tx, ty: cand.ty, dx, ceilingY });

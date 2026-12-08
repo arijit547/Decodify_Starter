@@ -105,8 +105,7 @@ export class PacketHero extends Player {
       this.airJumpsLeft = 1;
       this.dashCharges = 1;
       if (!this.wasOnGround) {
-        this.popScale(1.22, 0.8);
-        this.gameScene.emitDust(this.x, this.body.bottom - 2, 4);
+        this.popScale(1.16, 0.86);
       }
     }
 

@@ -71,6 +71,7 @@ export class GameScene extends Phaser.Scene {
   private hitstopUntil = 0;
   private devilPlan?: DevilRunPlan;
   private trollGoalTriggered = false;
+  private jumpArc?: Phaser.GameObjects.Graphics;
   private unsubscribers: Array<() => void> = [];
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
@@ -159,6 +160,7 @@ export class GameScene extends Phaser.Scene {
     const spawnTile = gameState.checkpoint ?? def.playerStart;
     const spawn = this.level.tileToWorld(spawnTile.x, spawnTile.y);
     this.player = createPlayer(this, spawn.x, spawn.y - 8);
+    this.jumpArc = this.add.graphics().setDepth(DEPTH.player - 2);
 
     this.setupCamera();
     this.setupCollisions();
@@ -256,6 +258,7 @@ export class GameScene extends Phaser.Scene {
     this.player.update(time, delta);
     this.carryRiders();
     this.checkTrollGoalDodge();
+    this.drawJumpTrajectory();
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
   }
@@ -645,23 +648,71 @@ export class GameScene extends Phaser.Scene {
 
   /* ------------------------------------------------------------ effects */
 
-  onPlayerJump(x: number, y: number): void {
+  private drawJumpTrajectory(): void {
+    const g = this.jumpArc;
+    if (!g) return;
+    g.clear();
+
+    if (!this.player || this.player.dead || this.finished || this.player.body.blocked.down) {
+      return;
+    }
+
+    const x0 = this.player.x;
+    const y0 = this.player.body.bottom - 6;
+    const vx = this.player.body.velocity.x;
+    const vy = this.player.body.velocity.y;
+    const gravity = TUNING.gravity + this.player.body.gravity.y;
+
+    const steps = 9;
+    const stepDt = 0.055;
+    for (let i = 1; i <= steps; i++) {
+      const t = i * stepDt;
+      const px = x0 + vx * t;
+      const py = y0 + vy * t + 0.5 * gravity * t * t;
+      if (py > this.level.heightPx + 16) break;
+
+      const hitGround = this.level.isSolidAt(px, py);
+      const fade = Math.max(0.06, 0.32 * (1 - (i - 1) / steps));
+
+      if (hitGround) {
+        g.lineStyle(1.5, 0x67e8f9, 0.34);
+        g.strokeCircle(px, py - 2, 4.5);
+        break;
+      }
+
+      const radius = Math.max(1.5, 3 - i * 0.16);
+      g.fillStyle(0xa5f3fc, fade);
+      g.fillCircle(px, py, radius);
+    }
+  }
+
+  onPlayerJump(_x: number, _y: number): void {
     synth.play('jump');
-    this.emitDust(x, y, 4);
   }
 
   onPlayerDoubleJump(x: number, y: number): void {
     synth.play('doublejump');
-    this.burst(x, y, 0x22d3ee, 8);
+    const ring = this.add
+      .circle(x, y, 5, 0x22d3ee, 0)
+      .setStrokeStyle(2, 0x67e8f9, 0.65)
+      .setDepth(DEPTH.player - 1);
+    this.tweens.add({
+      targets: ring,
+      scale: 2.6,
+      alpha: 0,
+      duration: 200,
+      ease: 'Sine.easeOut',
+      onComplete: () => ring.destroy(),
+    });
   }
 
   onPlayerDash(x: number, y: number): void {
     synth.play('dash');
-    this.burst(x, y, 0x36e6ff, 8);
+    this.burst(x, y, 0x36e6ff, 6);
   }
 
-  emitDust(x: number, y: number, quantity: number): void {
-    this.burst(x, y, 0xdbe7ff, quantity);
+  emitDust(_x: number, _y: number, _quantity: number): void {
+    // Removed white foot dust clouds so the human avatar stays crisp and unobstructed.
   }
 
   private triggerHitstop(durationMs: number): void {
