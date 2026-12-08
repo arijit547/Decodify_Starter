@@ -28,6 +28,7 @@ export class PulseLaser extends Phaser.GameObjects.Sprite {
   private readonly gameScene: GameScene;
   private readonly beam: Phaser.GameObjects.Rectangle;
   private readonly beamBody: Phaser.Physics.Arcade.StaticBody;
+  private elapsedMs = 0;
 
   constructor(scene: GameScene, x: number, y: number, options: PulseLaserOptions = {}) {
     super(scene, x, y, TEX.laserEmitter);
@@ -57,6 +58,8 @@ export class PulseLaser extends Phaser.GameObjects.Sprite {
 
   override preUpdate(time: number, delta: number): void {
     super.preUpdate(time, delta);
+    // Accumulate active scene delta so PauseScene freezes laser cycles cleanly (`EC-06`)
+    this.elapsedMs += Math.min(delta, 40);
 
     if (this.bit !== undefined) {
       const active = this.gameScene.phase.bit === this.bit;
@@ -66,13 +69,13 @@ export class PulseLaser extends Phaser.GameObjects.Sprite {
       return;
     }
 
-    const state = pulseLaserState(time, this.periodMs, this.activeMs, this.offsetMs);
+    const state = pulseLaserState(this.elapsedMs, this.periodMs, this.activeMs, this.offsetMs);
     if (state === 'active') {
       this.beam.setFillStyle(0xff3b6b, 0.92);
       this.beam.setDisplaySize(10, this.beam.height);
       this.beamBody.enable = true;
     } else if (state === 'telegraph') {
-      const pulse = 0.25 + 0.2 * Math.sin(time / 40);
+      const pulse = 0.25 + 0.2 * Math.sin(this.elapsedMs / 40);
       this.beam.setFillStyle(0xffd166, pulse);
       this.beam.setDisplaySize(4, this.beam.height);
       this.beamBody.enable = false;

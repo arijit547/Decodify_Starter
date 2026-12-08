@@ -22,6 +22,7 @@ function formatRunTime(ms?: number): string {
 /** End-of-level / game-over screen with Decryption Rank, Shards, and Split Time. */
 export class ResultScene extends Phaser.Scene {
   private result!: RunResult;
+  private forging = false;
 
   constructor() {
     super(SCENES.RESULT);
@@ -29,6 +30,7 @@ export class ResultScene extends Phaser.Scene {
 
   create(data: RunResult): void {
     this.result = data;
+    this.forging = false;
     synth.stopMusic();
 
     const complete = data.outcome === 'complete';
@@ -162,8 +164,11 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private async forgeNextVault(): Promise<void> {
+    if (this.forging) return;
+    this.forging = true;
     const res = await generateVaultLevel();
     if (!this.sys.isActive()) return;
+    this.forging = false;
     gameState.startRun(res.level.id);
     this.scene.start(SCENES.GAME, { levelId: res.level.id });
   }

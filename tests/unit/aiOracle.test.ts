@@ -36,6 +36,32 @@ describe('AI Level Forge & Offline Procedural Fallback', () => {
     expect(issues.join('\n')).toContain('enemy.dragon_boss');
   });
 
+  it('rejects uncrossable chasms (>6 tiles), embedded goals, and out-of-bounds objects (EC-12)', () => {
+    const base = buildProceduralFallbackLevel(7);
+    const width = base.map[0].length;
+    const emptyRow = '.'.repeat(width);
+    const abyssFloor = '#####'.padEnd(width - 5, '.') + '#####';
+    const unplayable: LevelDef = {
+      ...base,
+      map: [
+        ...Array.from({ length: 14 }, () => emptyRow),
+        abyssFloor,
+        abyssFloor,
+      ],
+      playerStart: { x: 2, y: 13 },
+      objects: [
+        { type: 'goal', x: width - 2, y: 14 }, // embedded inside solid row 14
+        { type: 'coin', x: 99, y: 5 }, // out of bounds
+      ],
+    };
+
+    const issues = checkPlayabilityHeuristics(unplayable);
+    const text = issues.join('\n');
+    expect(text).toContain('gap');
+    expect(text).toContain('inside');
+    expect(text).toContain('outside');
+  });
+
   it('retries once with validator feedback when attempt 1 is invalid, then returns live-ai', async () => {
     const valid = buildProceduralFallbackLevel(123);
     const prompts: string[] = [];

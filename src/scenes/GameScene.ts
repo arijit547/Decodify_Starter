@@ -392,6 +392,7 @@ export class GameScene extends Phaser.Scene {
 
   private gameOver(): void {
     if (this.finished) return;
+    this.dying = true;
     this.time.delayedCall(120, () => this.finishRun('gameover'));
   }
 

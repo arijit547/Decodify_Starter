@@ -36,10 +36,26 @@ function setAiStatus(mode: OracleRuntimeStatus['mode'], label: string): void {
 }
 
 /**
+ * Returns false immediately in static production builds (`vite preview` / `dist/`)
+ * when `baseUrl` points at the dev-only Vite `/llm` proxy, preventing spurious 404
+ * console errors while keeping `npm run dev` and custom `VITE_AI_BASE_URL` endpoints active.
+ */
+export function isAiEndpointConfigured(): boolean {
+  const { baseUrl } = aiConfig();
+  const isProd = Boolean(import.meta.env?.PROD);
+  if (isProd && baseUrl.startsWith('/llm')) return false;
+  return true;
+}
+
+/**
  * Fast, non-throwing health probe against `/llm/v1/models` (or configured `/v1`)
  * so offline judges never wait 25 seconds for a dead gateway timeout (`EC-11`).
  */
 export async function checkAiHealth(timeoutMs = 2500): Promise<boolean> {
+  if (!isAiEndpointConfigured()) {
+    return false;
+  }
+
   const now = Date.now();
   if (cachedHealth && now - cachedHealth.at < HEALTH_CACHE_MS) {
     return cachedHealth.ok;
@@ -82,36 +98,89 @@ export function checkPlayabilityHeuristics(level: LevelDef): string[] {
     issues.push(`map height ${height} must be between 13 and 20 tiles`);
   }
 
+  const kindAt = (tx: number, ty: number) => {
+    const row = level.map[Math.floor(ty)];
+    if (!row) return null;
+    return kindForChar(level, row[Math.floor(tx)] ?? '.');
+  };
+
   const hasSupportBelow = (tx: number, ty: number): boolean => {
     const col = Math.floor(tx);
     for (let dy = 1; dy <= 2; dy++) {
-      const row = level.map[Math.floor(ty) + dy];
-      if (!row) continue;
-      const kind = kindForChar(level, row[col] ?? '.');
+      const kind = kindAt(col, Math.floor(ty) + dy);
       if (kind === 'solid' || kind === 'oneway') return true;
     }
     return false;
   };
 
-  if (!hasSupportBelow(level.playerStart.x, level.playerStart.y)) {
+  const startKind = kindAt(level.playerStart.x, level.playerStart.y);
+  if (startKind === 'solid' || startKind === 'spike') {
+    issues.push('playerStart cannot be inside a solid or spike tile');
+  } else if (!hasSupportBelow(level.playerStart.x, level.playerStart.y)) {
     issues.push('playerStart has no solid or oneway support underneath');
   }
 
   const objects = level.objects ?? [];
-  let hasGoal = false;
+  let goalCol: number | null = null;
+  const bridgeCols = new Set<number>();
+
   for (const obj of objects) {
     if (!KNOWN_SET.has(obj.type)) {
       issues.push(`unknown entity type "${obj.type}"`);
     }
+    if (obj.x < 0 || obj.y < 0 || obj.x >= width || obj.y >= height) {
+      issues.push(`object "${obj.type}" at (${obj.x}, ${obj.y}) is outside map bounds`);
+    }
+    if (obj.type === 'block.phase' || obj.type === 'enemy.hover') {
+      bridgeCols.add(Math.floor(obj.x));
+    }
+    if (obj.type === 'platform.moving') {
+      const startC = Math.floor(obj.x);
+      const dx = Math.ceil(Math.abs(Number(obj.dx ?? 0)));
+      for (let c = startC - 1; c <= startC + dx + 1; c++) bridgeCols.add(c);
+    }
     if (obj.type === 'goal') {
-      hasGoal = true;
-      if (!hasSupportBelow(obj.x, obj.y)) {
+      goalCol = Math.floor(obj.x);
+      const goalKind = kindAt(obj.x, obj.y);
+      if (goalKind === 'solid' || goalKind === 'spike') {
+        issues.push('goal cannot sit inside a solid or spike tile');
+      } else if (!hasSupportBelow(obj.x, obj.y)) {
         issues.push('goal must stand directly above solid or oneway ground');
       }
     }
   }
 
-  if (!hasGoal) issues.push('level must include a goal object');
+  if (goalCol === null) {
+    issues.push('level must include a goal object');
+  } else {
+    // Verify no uncrossable horizontal chasm (> 6 empty columns without ground or bridge)
+    const left = Math.max(0, Math.min(Math.floor(level.playerStart.x), goalCol));
+    const right = Math.min(width - 1, Math.max(Math.floor(level.playerStart.x), goalCol));
+    let emptyRun = 0;
+    let maxGap = 0;
+    for (let c = left; c <= right; c++) {
+      let colHasSupport = bridgeCols.has(c);
+      if (!colHasSupport) {
+        for (let r = 0; r < height; r++) {
+          const kind = kindAt(c, r);
+          if (kind === 'solid' || kind === 'oneway') {
+            colHasSupport = true;
+            break;
+          }
+        }
+      }
+      if (colHasSupport) {
+        emptyRun = 0;
+      } else {
+        emptyRun += 1;
+        if (emptyRun > maxGap) maxGap = emptyRun;
+      }
+    }
+    if (maxGap > 6) {
+      issues.push(`horizontal gap of ${maxGap} tiles exceeds safe jump/dash reach (max 6)`);
+    }
+  }
+
   return issues;
 }
 
