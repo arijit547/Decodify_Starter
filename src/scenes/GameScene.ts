@@ -5,6 +5,7 @@ import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
+import { synth } from '@/core/synth';
 import { TEX } from '@/core/textures';
 import { createPlayer } from '@/content/player';
 import type { CheckpointNode } from '@/entities/CheckpointNode';
@@ -147,6 +148,8 @@ export class GameScene extends Phaser.Scene {
     bus.emit('phase:changed', { bit: this.phase.bit });
 
     this.bindKeys();
+    synth.unlock();
+    synth.startMusic();
 
     // Non-blocking AI Oracle NPC enhancement (keeps authored fallback when offline — EC-13).
     const oracleNpc = this.groups.npcs.getChildren()[0] as Npc | undefined;
@@ -197,6 +200,7 @@ export class GameScene extends Phaser.Scene {
     // Binary Phase-Shift (`E` / `C`)
     if (input.consumePhase()) {
       this.phase.toggle();
+      synth.play('phase');
       this.cameras.main.shake(45, 0.002);
     }
 
@@ -285,6 +289,7 @@ export class GameScene extends Phaser.Scene {
       if (!this.tuning) this.tuning = new TuningPanel(this);
       this.tuning.toggle();
     });
+    this.input.keyboard?.on('keydown-M', () => synth.toggleMute());
   }
 
   /* ------------------------------------------------------- interaction */
@@ -292,12 +297,14 @@ export class GameScene extends Phaser.Scene {
   private handleCoin(coin: Coin): void {
     if (!coin.collect()) return;
     gameState.addCoin();
+    synth.play('coin');
     this.burst(coin.x, coin.y, 0xffd166, 6);
   }
 
   private handleShard(shard: CipherShard): void {
     if (!shard.collect()) return;
     if (gameState.addShard(shard.shardId)) {
+      synth.play('shard');
       this.burst(shard.x, shard.y, 0x00f5d4, 14);
       bus.emit('toast', {
         text: `Cipher Shard ${gameState.levelShards}/${gameState.totalLevelShards} decrypted (+50)`,
@@ -307,6 +314,7 @@ export class GameScene extends Phaser.Scene {
 
   private handleCheckpoint(node: CheckpointNode): void {
     if (!node.activate()) return;
+    synth.play('checkpoint');
     gameState.setCheckpoint({ x: node.tileX, y: node.tileY });
     this.burst(node.x, node.y - 32, 0x00f5d4, 14);
     bus.emit('toast', { text: 'Signal Beacon locked — checkpoint saved!' });
@@ -316,6 +324,7 @@ export class GameScene extends Phaser.Scene {
     const beamBody = beam.body as Phaser.Physics.Arcade.StaticBody | null;
     if (!beamBody?.enable) return;
     if (!this.player.hurt(beam.x, this.time.now)) return;
+    synth.play('hurt');
     this.burst(this.player.x, this.player.y, 0xff3b6b, 8);
     this.cameras.main.shake(90, 0.005);
     if (!gameState.loseLife()) this.gameOver();
@@ -333,6 +342,7 @@ export class GameScene extends Phaser.Scene {
       enemy.kill();
       player.bounce();
       gameState.addScore(enemy.points);
+      synth.play('stomp');
       this.burst(enemy.x, enemy.y, 0x9a6cff, 10);
       this.cameras.main.shake(70, 0.0035);
       this.triggerHitstop(45);
@@ -344,6 +354,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (!player.hurt(enemy.x, this.time.now)) return;
+    synth.play('hurt');
     this.burst(player.x, player.y, 0xff6b6b, 5);
     if (!gameState.loseLife()) this.gameOver();
   }
@@ -354,6 +365,7 @@ export class GameScene extends Phaser.Scene {
     if (player.body.velocity.y < -50 || !spring.canTrigger()) return;
     spring.trigger();
     player.springBounce();
+    synth.play('spring');
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
   }
 
@@ -363,6 +375,7 @@ export class GameScene extends Phaser.Scene {
     if (this.dying || this.finished) return;
     this.dying = true;
 
+    synth.play('hurt');
     this.player.kill();
     const alive = gameState.loseLife();
     this.cameras.main.shake(140, 0.009);
@@ -407,6 +420,7 @@ export class GameScene extends Phaser.Scene {
       lives: gameState.lives,
     });
 
+    synth.play('win');
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
     this.cameras.main.flash(180, 255, 255, 255);
 
@@ -481,10 +495,12 @@ export class GameScene extends Phaser.Scene {
   /* ------------------------------------------------------------ effects */
 
   onPlayerJump(x: number, y: number): void {
+    synth.play('jump');
     this.emitDust(x, y, 4);
   }
 
   onPlayerDash(x: number, y: number): void {
+    synth.play('dash');
     this.burst(x, y, 0x36e6ff, 8);
   }
 

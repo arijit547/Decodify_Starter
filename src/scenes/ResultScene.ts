@@ -1,13 +1,25 @@
 import Phaser from 'phaser';
+import { generateVaultLevel } from '@/ai/oracle';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { bus } from '@/core/EventBus';
+import { synth } from '@/core/synth';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
 import type { RunResult } from '@/types';
 
-/** End-of-level / game-over screen. */
+function formatRunTime(ms?: number): string {
+  if (!ms || ms <= 0) return '--:--';
+  const totalSec = ms / 1000;
+  const mins = Math.floor(totalSec / 60)
+    .toString()
+    .padStart(2, '0');
+  const secs = (totalSec % 60).toFixed(2).padStart(5, '0');
+  return `${mins}:${secs}`;
+}
+
+/** End-of-level / game-over screen with Decryption Rank, Shards, and Split Time. */
 export class ResultScene extends Phaser.Scene {
   private result!: RunResult;
 
@@ -17,52 +29,61 @@ export class ResultScene extends Phaser.Scene {
 
   create(data: RunResult): void {
     this.result = data;
+    synth.stopMusic();
+
     const complete = data.outcome === 'complete';
+    const isAiVault = data.levelId === 'ai-vault';
     const level = getLevel(data.levelId);
-    const next = nextLevel(data.levelId);
+    const next = isAiVault ? undefined : nextLevel(data.levelId);
     const best = save.bestFor(data.levelId);
 
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x10251c : 0x26141a, 0.92)
+      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, complete ? 0x0b1f22 : 0x24101a, 0.94)
       .setOrigin(0)
       .setDepth(DEPTH.background);
 
     this.add
-      .text(GAME.WIDTH / 2, 118, complete ? 'LEVEL COMPLETE' : 'GAME OVER', {
+      .text(GAME.WIDTH / 2, 82, complete ? 'SECTOR DECRYPTED' : 'SIGNAL LOST', {
         fontFamily: GAME.FONT,
-        fontSize: '54px',
+        fontSize: '48px',
         fontStyle: 'bold',
-        color: complete ? '#b7f0c8' : '#ffb4b4',
+        color: complete ? '#7ef2d0' : '#ffb4b4',
         stroke: '#0b1220',
         strokeThickness: 8,
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
+    const rankStr = complete && data.rank ? `   ·   RANK ${data.rank}` : '';
     this.add
-      .text(GAME.WIDTH / 2, 172, level?.name ?? data.levelId, {
+      .text(GAME.WIDTH / 2, 134, `${level?.name ?? data.levelId}${rankStr}`, {
         fontFamily: GAME.FONT,
         fontSize: '20px',
-        color: '#eaf3ff',
+        fontStyle: 'bold',
+        color: data.rank === 'S' ? '#ffd166' : '#eaf3ff',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
     const lines = complete
       ? [
-          `Coins collected   ${data.coins}`,
-          `Score             ${data.score}`,
+          `Cipher Shards     ♦ ${data.shards ?? 0} / ${data.totalShards ?? 0}`,
+          `Clear Time        ${formatRunTime(data.timeMs)}`,
+          `Coins / Score     ${data.coins} coins  ·  ${data.score} pts`,
           `Lives remaining   ${data.lives}`,
         ]
-      : [`Coins collected   ${data.coins}`, `Score             ${data.score}`];
+      : [
+          `Cipher Shards     ♦ ${data.shards ?? 0} / ${data.totalShards ?? 0}`,
+          `Coins / Score     ${data.coins} coins  ·  ${data.score} pts`,
+        ];
 
     this.add
-      .text(GAME.WIDTH / 2, 236, lines.join('\n'), {
+      .text(GAME.WIDTH / 2, 178, lines.join('\n'), {
         fontFamily: GAME.MONO,
-        fontSize: '17px',
+        fontSize: '16px',
         color: '#dbe7ff',
         align: 'center',
-        lineSpacing: 8,
+        lineSpacing: 7,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.overlay);
@@ -71,8 +92,8 @@ export class ResultScene extends Phaser.Scene {
       this.add
         .text(
           GAME.WIDTH / 2,
-          316,
-          `best on this level   ${best.coins} coins  ·  ${best.score} pts`,
+          292,
+          `Sector Best: ♦ ${best.shards ?? 0}/3  ·  ${best.score} pts  ·  ${formatRunTime(best.bestTimeMs)}`,
           {
             fontFamily: GAME.MONO,
             fontSize: '13px',
@@ -83,27 +104,37 @@ export class ResultScene extends Phaser.Scene {
         .setDepth(DEPTH.overlay);
     }
 
-    if (complete && next) {
-      new Button(this, GAME.WIDTH / 2, 392, `Next: ${next.name}`, {
+    if (isAiVault) {
+      new Button(this, GAME.WIDTH / 2, 368, '⚡ Forge Another AI Vault [G]', {
+        primary: true,
+        onClick: () => void this.forgeNextVault(),
+      });
+      new Button(this, GAME.WIDTH / 2, 428, 'Back to sector select', {
+        onClick: () => this.toSelect(),
+      });
+    } else if (complete && next) {
+      new Button(this, GAME.WIDTH / 2, 368, `Next: ${next.name}`, {
         primary: true,
         onClick: () => this.startNext(next.id),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Retry this level', { onClick: () => this.retry() });
+      new Button(this, GAME.WIDTH / 2, 428, 'Retry this sector', { onClick: () => this.retry() });
     } else {
-      new Button(this, GAME.WIDTH / 2, 392, complete ? 'Back to level select' : 'Try again', {
+      new Button(this, GAME.WIDTH / 2, 368, complete ? 'Back to sector select' : 'Try again', {
         primary: !complete,
         onClick: () => (complete ? this.toSelect() : this.retry()),
       });
-      new Button(this, GAME.WIDTH / 2, 452, 'Level select', { onClick: () => this.toSelect() });
+      new Button(this, GAME.WIDTH / 2, 428, 'Sector select', { onClick: () => this.toSelect() });
     }
 
     this.add
       .text(
         GAME.WIDTH / 2,
-        GAME.HEIGHT - 26,
+        GAME.HEIGHT - 24,
         complete && next
-          ? 'ENTER  next      R  retry      ESC  level select'
-          : 'ENTER / ESC  level select      R  retry',
+          ? 'ENTER  next      R  retry      ESC  sector select'
+          : isAiVault
+            ? 'G  forge new vault      R  retry      ENTER / ESC  sector select'
+            : 'ENTER / ESC  sector select      R  retry',
         { fontFamily: GAME.MONO, fontSize: '12px', color: '#c9d6e8' },
       )
       .setOrigin(0.5)
@@ -115,6 +146,9 @@ export class ResultScene extends Phaser.Scene {
     });
     this.input.keyboard?.on('keydown-ESC', () => this.toSelect());
     this.input.keyboard?.on('keydown-R', () => this.retry());
+    if (isAiVault) {
+      this.input.keyboard?.on('keydown-G', () => void this.forgeNextVault());
+    }
   }
 
   private startNext(levelId: string): void {
@@ -125,6 +159,13 @@ export class ResultScene extends Phaser.Scene {
   private retry(): void {
     gameState.startRun(this.result.levelId);
     this.scene.start(SCENES.GAME, { levelId: this.result.levelId });
+  }
+
+  private async forgeNextVault(): Promise<void> {
+    const res = await generateVaultLevel();
+    if (!this.sys.isActive()) return;
+    gameState.startRun(res.level.id);
+    this.scene.start(SCENES.GAME, { levelId: res.level.id });
   }
 
   private toSelect(): void {

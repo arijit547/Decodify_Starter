@@ -1,22 +1,21 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME } from '@/config/game';
-import { input } from '@/systems/InputManager';
+import { input, type TouchAction } from '@/systems/InputManager';
 
 /**
- * On-screen controls for touch devices.
- *
- * They talk to the same InputManager as the keyboard, so the player code does
- * not know or care which one is in use. Add buttons here for new actions.
+ * On-screen controls for touch devices, including Dash (`⚡`) and Binary Phase-Shift (`0|1`).
  */
 export class TouchControls {
   private objects: Phaser.GameObjects.GameObject[] = [];
 
   constructor(private scene: Phaser.Scene) {
-    scene.input.addPointer(3);
+    scene.input.addPointer(4);
 
-    this.makeButton(76, GAME.HEIGHT - 76, 38, '◀', 'left');
-    this.makeButton(168, GAME.HEIGHT - 76, 38, '▶', 'right');
-    this.makeButton(GAME.WIDTH - 84, GAME.HEIGHT - 92, 46, '⤒', 'jump');
+    this.makeButton(70, GAME.HEIGHT - 74, 36, '◀', 'left');
+    this.makeButton(158, GAME.HEIGHT - 74, 36, '▶', 'right');
+    this.makeButton(GAME.WIDTH - 76, GAME.HEIGHT - 84, 42, '⤒', 'jump');
+    this.makeButton(GAME.WIDTH - 170, GAME.HEIGHT - 70, 32, '⚡', 'dash');
+    this.makeButton(GAME.WIDTH - 150, GAME.HEIGHT - 150, 30, '0|1', 'phase');
   }
 
   private makeButton(
@@ -24,7 +23,7 @@ export class TouchControls {
     y: number,
     radius: number,
     glyph: string,
-    action: 'left' | 'right' | 'jump',
+    action: TouchAction,
   ): void {
     const circle = this.scene.add
       .circle(x, y, radius, 0xffffff, 0.16)
@@ -36,7 +35,7 @@ export class TouchControls {
     const label = this.scene.add
       .text(x, y, glyph, {
         fontFamily: GAME.FONT,
-        fontSize: `${Math.round(radius * 0.8)}px`,
+        fontSize: `${Math.round(radius * 0.55)}px`,
         color: '#ffffff',
       })
       .setOrigin(0.5)
@@ -60,6 +59,8 @@ export class TouchControls {
     input.setTouch('left', false);
     input.setTouch('right', false);
     input.setTouch('jump', false);
+    input.setTouch('dash', false);
+    input.setTouch('phase', false);
     this.objects.forEach((object) => object.destroy());
     this.objects = [];
   }
