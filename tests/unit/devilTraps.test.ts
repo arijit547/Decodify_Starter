@@ -58,16 +58,21 @@ describe('DevilTrapDirector — fully randomized, fair Level Devil trap planner'
     expect(shifts.some((dx) => dx !== 0)).toBe(true);
   });
 
-  it('spawns new physical traps (saw, launch, fakedoor) and scales trap density with TrapChaos', () => {
+  it('spawns new physical traps (pit, saw, launch, fakedoor) and scales trap density with TrapChaos', () => {
     const level22 = WORLDS[1].levels[1];
     const seenKinds = new Set<string>();
     for (let s = 100; s < 160; s++) {
       const plan = planDevilTraps(level22, s, 'insane');
       plan.traps.forEach((t) => seenKinds.add(t.kind));
     }
+    expect(seenKinds.has('pit')).toBe(true);
     expect(seenKinds.has('saw')).toBe(true);
     expect(seenKinds.has('launch')).toBe(true);
     expect(seenKinds.has('fakedoor')).toBe(true);
+
+    // Every stage with flat floor guarantees at least 1 splitting ground pit trap
+    const plan12 = planDevilTraps(WORLDS[0].levels[1], 1234, 'devil');
+    expect(plan12.traps.some((t) => t.kind === 'pit')).toBe(true);
 
     const normal = planDevilTraps(level22, 4242, 'normal');
     const insane = planDevilTraps(level22, 4242, 'insane');

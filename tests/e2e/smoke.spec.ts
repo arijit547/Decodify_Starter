@@ -61,7 +61,10 @@ test('boots, starts 1-1, and survives movement, dash, and phase-shift input', as
   await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(250);
   await page.keyboard.press('Space');
-  await page.waitForTimeout(150);
+  await page.waitForTimeout(140);
+  // Trigger Double Jump in mid-air
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(120);
   await page.keyboard.press('ShiftLeft');
   await page.waitForTimeout(200);
   await page.keyboard.press('KeyE');

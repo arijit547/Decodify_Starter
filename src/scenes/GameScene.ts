@@ -123,17 +123,29 @@ export class GameScene extends Phaser.Scene {
       phaseBlocks: this.physics.add.staticGroup(),
     };
 
-    this.level = new LevelManager(this, def);
-    this.level.build();
-
-    // Level Devil Mode: generate a fresh, fully randomized physical trap layout on every attempt!
+    // Level Devil Mode: plan randomized physical traps FIRST so `pit` traps can carve real splittable ground slabs!
     const runSeed = Math.floor(1000 + Math.random() * 8999);
     const chaos = profileManager.settings.trapChaos;
     this.devilPlan = planDevilTraps(def, runSeed, chaos);
+
+    const pitTileKeys = new Set<string>();
+    for (const trap of this.devilPlan.traps) {
+      if (trap.kind !== 'pit') continue;
+      for (let row = trap.ty + 1; row < def.map.length; row++) {
+        pitTileKeys.add(`${trap.tx},${row}`);
+        pitTileKeys.add(`${trap.tx + 1},${row}`);
+      }
+    }
+
+    this.level = new LevelManager(this, def);
+    this.level.build(pitTileKeys);
+
     for (const trap of this.devilPlan.traps) {
       const worldPos = this.level.tileToWorld(trap.tx, trap.ty);
       new DevilTrap(this, worldPos.x, worldPos.y, {
         kind: trap.kind,
+        tx: trap.tx,
+        ty: trap.ty,
         dx: trap.dx,
         ceilingY: trap.ceilingY,
       });
@@ -636,6 +648,11 @@ export class GameScene extends Phaser.Scene {
   onPlayerJump(x: number, y: number): void {
     synth.play('jump');
     this.emitDust(x, y, 4);
+  }
+
+  onPlayerDoubleJump(x: number, y: number): void {
+    synth.play('doublejump');
+    this.burst(x, y, 0x22d3ee, 8);
   }
 
   onPlayerDash(x: number, y: number): void {

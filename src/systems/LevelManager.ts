@@ -10,16 +10,23 @@ import type { GameScene } from '@/scenes/GameScene';
 import type { Goal } from '@/entities/Goal';
 import type { LevelDef, TileKind } from '@/types';
 
+export interface SplittableTile {
+  tx: number;
+  ty: number;
+  sprite: Phaser.GameObjects.Image;
+  collider: Phaser.GameObjects.Rectangle;
+  homeX: number;
+  homeY: number;
+}
+
 /**
  * Turns a level definition into a playable world.
  *
  * Responsibilities:
- *  - draw tiles
+ *  - draw tiles (including individually splittable ground slabs for Level Devil pit traps)
  *  - build *merged* static bodies for solid and one-way runs
  *  - place objects through the entity registry
  *  - answer `isSolidAt()` for enemies and other systems
- *
- * It knows nothing about the player, HUD, or scoring.
  */
 export class LevelManager {
   readonly tileSize: number;
@@ -34,6 +41,8 @@ export class LevelManager {
   goal?: Goal;
 
   private solidGrid = new Set<string>();
+  private splittableTiles = new Map<string, SplittableTile>();
+  private pitTileKeys: ReadonlySet<string> = new Set();
   private spawned: Phaser.GameObjects.GameObject[] = [];
 
   constructor(
@@ -50,7 +59,9 @@ export class LevelManager {
     this.oneways = scene.physics.add.staticGroup();
   }
 
-  build(): void {
+  build(pitTileKeys?: ReadonlySet<string>): void {
+    this.pitTileKeys = pitTileKeys ?? new Set();
+    this.splittableTiles.clear();
     this.buildTiles();
     this.buildBodies();
     this.spawnObjects();
@@ -68,6 +79,23 @@ export class LevelManager {
     const col = Math.floor(px / this.tileSize);
     const row = Math.floor(py / this.tileSize);
     return this.solidGrid.has(`${col},${row}`);
+  }
+
+  /** Updates logical solid-grid state when a splitting ground pit opens or closes. */
+  setSolidCell(tx: number, ty: number, solid: boolean): void {
+    const key = `${tx},${ty}`;
+    if (solid) this.solidGrid.add(key);
+    else this.solidGrid.delete(key);
+  }
+
+  /** Returns all individually movable solid tiles in column `tx` from `fromRow` downward. */
+  getSplittableColumn(tx: number, fromRow: number): SplittableTile[] {
+    const tiles: SplittableTile[] = [];
+    for (let y = fromRow; y < this.heightTiles; y++) {
+      const tile = this.splittableTiles.get(`${tx},${y}`);
+      if (tile) tiles.push(tile);
+    }
+    return tiles;
   }
 
   private kindAt(x: number, y: number): TileKind | null {
@@ -88,11 +116,28 @@ export class LevelManager {
 
         switch (kind) {
           case 'solid': {
-            this.solidGrid.add(`${x},${y}`);
+            const key = `${x},${y}`;
+            this.solidGrid.add(key);
             const exposedTop = this.kindAt(x, y - 1) !== 'solid';
-            this.scene.add
+            const sprite = this.scene.add
               .image(px, py, exposedTop ? TEX.tileGrass : TEX.tileDirt)
               .setDepth(DEPTH.tiles);
+
+            if (this.pitTileKeys.has(key)) {
+              // Dedicated static body so this slab can physically split apart and open a real pit!
+              const collider = this.scene.add.rectangle(px, py, this.tileSize, this.tileSize, 0x000000, 0);
+              this.scene.physics.add.existing(collider, true);
+              this.solids.add(collider);
+              sprite.setDepth(DEPTH.tiles + 1);
+              this.splittableTiles.set(key, {
+                tx: x,
+                ty: y,
+                sprite,
+                collider,
+                homeX: px,
+                homeY: py,
+              });
+            }
             break;
           }
           case 'oneway':
@@ -112,6 +157,7 @@ export class LevelManager {
   /**
    * One body per contiguous run of tiles, not one per tile. Fewer bodies means
    * fewer collision checks and no "catching" on seams between tiles.
+   * Tiles reserved for splitting pit traps are excluded here (they own dedicated bodies).
    */
   private buildBodies(): void {
     for (let y = 0; y < this.heightTiles; y++) {
@@ -134,7 +180,6 @@ export class LevelManager {
       this.scene.physics.add.existing(rect, true);
       const body = rect.body as Phaser.Physics.Arcade.StaticBody;
       if (oneWay) {
-        // Only the top face collides: jump up through it, stand on top.
         body.checkCollision.down = false;
         body.checkCollision.left = false;
         body.checkCollision.right = false;
@@ -146,7 +191,8 @@ export class LevelManager {
     };
 
     for (let x = 0; x <= this.widthTiles; x++) {
-      const matches = x < this.widthTiles && this.kindAt(x, y) === kind;
+      const isPitTile = !oneWay && this.pitTileKeys.has(`${x},${y}`);
+      const matches = x < this.widthTiles && !isPitTile && this.kindAt(x, y) === kind;
       if (matches && runStart < 0) runStart = x;
       if (!matches) close(x);
     }

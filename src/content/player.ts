@@ -38,6 +38,7 @@ export const PLAYER_SPEC: PlayerSpec = {
  * - Squash & stretch visual juice on jump/land + dash afterimages.
  */
 export class PacketHero extends Player {
+  private airJumpsLeft = 1;
   private dashCharges = 1;
   private dashRemainingMs = 0;
   private dashDir = 1;
@@ -60,12 +61,27 @@ export class PacketHero extends Player {
     return this.dashCharges > 0;
   }
 
+  get remainingAirJumps(): number {
+    return this.airJumpsLeft;
+  }
+
   refillDash(): void {
     this.dashCharges = 1;
   }
 
+  protected override tryAirJump(): boolean {
+    if (this.airJumpsLeft <= 0) return false;
+    this.airJumpsLeft -= 1;
+    this.body.setVelocityY(-TUNING.jumpVelocity * 0.94);
+    this.body.setGravityY(0);
+    this.popScale(0.8, 1.24);
+    this.gameScene.onPlayerDoubleJump(this.x, this.body.bottom - 2);
+    return true;
+  }
+
   override bounce(strength = TUNING.stompBounce): void {
     super.bounce(strength);
+    this.airJumpsLeft = 1;
     this.dashCharges = 1;
     this.dashRemainingMs = 0;
     this.body.setAllowGravity(true);
@@ -74,6 +90,7 @@ export class PacketHero extends Player {
 
   override springBounce(): void {
     super.springBounce();
+    this.airJumpsLeft = 1;
     this.dashCharges = 1;
     this.dashRemainingMs = 0;
     this.body.setAllowGravity(true);
@@ -85,6 +102,7 @@ export class PacketHero extends Player {
 
     const onGround = this.body.blocked.down;
     if (onGround) {
+      this.airJumpsLeft = 1;
       this.dashCharges = 1;
       if (!this.wasOnGround) {
         this.popScale(1.22, 0.8);

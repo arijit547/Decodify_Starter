@@ -2,6 +2,7 @@ import type { StorageLike } from '@/systems/SaveManager';
 
 export type SfxName =
   | 'jump'
+  | 'doublejump'
   | 'dash'
   | 'phase'
   | 'coin'
@@ -111,6 +112,10 @@ export class SoundSynth {
     switch (name) {
       case 'jump':
         this.tone(ctx, 'square', 240, 520, now, 0.1, 0.08);
+        break;
+      case 'doublejump':
+        this.tone(ctx, 'triangle', 380, 780, now, 0.09, 0.09);
+        this.tone(ctx, 'sine', 620, 980, now + 0.03, 0.08, 0.06);
         break;
       case 'dash':
         this.tone(ctx, 'sawtooth', 540, 180, now, 0.13, 0.09);

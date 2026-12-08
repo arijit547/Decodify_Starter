@@ -4,10 +4,13 @@ import { bus } from '@/core/EventBus';
 import { synth } from '@/core/synth';
 import { TEX } from '@/core/textures';
 import type { DevilTrapKind } from '@/systems/DevilTrapDirector';
+import type { SplittableTile } from '@/systems/LevelManager';
 import type { GameScene } from '@/scenes/GameScene';
 
 export interface DevilTrapOptions {
   kind: DevilTrapKind;
+  tx?: number;
+  ty?: number;
   dx?: number;
   ceilingY?: number;
 }
@@ -15,6 +18,7 @@ export interface DevilTrapOptions {
 type TrapPhase = 'armed' | 'telegraph' | 'active' | 'cooldown';
 
 const TAUNTS: Record<DevilTrapKind, string> = {
+  pit: 'TRAP: The ground just split open!',
   popspike: 'TRAP: Hidden pop-up floor spikes!',
   crumble: 'TRAP: Fake ground shattered beneath you!',
   drop: 'TRAP: Ceiling crusher incoming!',
@@ -45,10 +49,11 @@ function textureForKind(kind: DevilTrapKind): string {
 
 /**
  * Reactive 100% physical Level Devil–style surprise trap:
- * `popspike`, `crumble`, `drop`, `shift`, `saw`, `fakedoor`, `launch`.
+ * `pit` (sudden splitting ground chasm), `popspike`, `crumble`, `drop`,
+ * `shift`, `saw`, `fakedoor`, `launch`.
  *
  * Uses pause-safe `delta` accumulation (`EC-06`) and always provides a clear
- * physical telegraph (`140–260ms`) so alert players can Jump or Packet Dash!
+ * physical telegraph (`115–260ms`) so alert players can Jump, Double Jump, or Dash!
  */
 export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
   declare body: Phaser.Physics.Arcade.Body;
@@ -60,6 +65,10 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
   private readonly floorY: number;
   private readonly gameScene: GameScene;
 
+  private readonly pitLeftTiles: SplittableTile[] = [];
+  private readonly pitRightTiles: SplittableTile[] = [];
+  private pitSplitOffset = 0;
+
   private phase: TrapPhase = 'armed';
   private timerMs = 0;
   private lethal = false;
@@ -67,6 +76,7 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
   private launchCooldownUntil = 0;
 
   constructor(scene: GameScene, x: number, y: number, options: DevilTrapOptions) {
+    const startX = options.kind === 'pit' ? x + scene.level.tileSize / 2 : x;
     const startY =
       options.kind === 'drop' && options.ceilingY !== undefined
         ? options.ceilingY * GAME.TILE_SIZE + GAME.TILE_SIZE / 2
@@ -74,13 +84,20 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
           ? y - 8
           : y;
 
-    super(scene, x, startY, textureForKind(options.kind));
+    super(scene, startX, startY, textureForKind(options.kind));
     this.kind = options.kind;
     this.gameScene = scene;
-    this.homeX = x;
+    this.homeX = startX;
     this.homeY = startY;
     this.floorY = y;
-    this.targetX = x + (options.dx ?? -2) * GAME.TILE_SIZE;
+    this.targetX = startX + (options.dx ?? -2) * GAME.TILE_SIZE;
+
+    if (options.kind === 'pit') {
+      const tx = options.tx ?? Math.floor(x / scene.level.tileSize);
+      const ty = options.ty ?? Math.floor(y / scene.level.tileSize);
+      this.pitLeftTiles = scene.level.getSplittableColumn(tx, ty + 1);
+      this.pitRightTiles = scene.level.getSplittableColumn(tx + 1, ty + 1);
+    }
 
     scene.add.existing(this);
     scene.physics.add.existing(this);
@@ -88,7 +105,11 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
     this.body.setAllowGravity(false);
     this.body.setImmovable(true);
 
-    if (options.kind === 'fakedoor') {
+    if (options.kind === 'pit') {
+      // Sensor-only entity: the actual opened ground pit is the physical hazard
+      this.setVisible(false);
+      this.body.enable = false;
+    } else if (options.kind === 'fakedoor') {
       this.body.setSize(22, 36);
       this.body.setOffset(5, 8);
     } else if (options.kind === 'saw') {
@@ -130,6 +151,26 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
     return true;
   }
 
+  private setPitOpen(open: boolean): void {
+    const all = [...this.pitLeftTiles, ...this.pitRightTiles];
+    for (const tile of all) {
+      const colBody = tile.collider.body as Phaser.Physics.Arcade.StaticBody | null;
+      if (colBody) colBody.enable = !open;
+      this.gameScene.level.setSolidCell(tile.tx, tile.ty, !open);
+    }
+  }
+
+  private positionPitTiles(splitPx: number, jitterX = 0, alpha = 1): void {
+    for (const tile of this.pitLeftTiles) {
+      tile.sprite.setPosition(tile.homeX - splitPx + jitterX, tile.homeY);
+      tile.sprite.setAlpha(alpha);
+    }
+    for (const tile of this.pitRightTiles) {
+      tile.sprite.setPosition(tile.homeX + splitPx + jitterX, tile.homeY);
+      tile.sprite.setAlpha(alpha);
+    }
+  }
+
   private resetVisuals(): void {
     this.phase = 'armed';
     this.timerMs = 0;
@@ -139,7 +180,11 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
     this.setTexture(textureForKind(this.kind));
     this.clearTint();
 
-    if (this.kind === 'popspike') {
+    if (this.kind === 'pit') {
+      this.pitSplitOffset = 0;
+      this.positionPitTiles(0, 0, 1);
+      this.setPitOpen(false);
+    } else if (this.kind === 'popspike') {
       this.setAlpha(0.28);
       this.setScale(1, 0.25);
       this.y = this.homeY + 12;
@@ -151,7 +196,6 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
       this.setAlpha(0.94);
       this.setScale(1, 1);
     } else if (this.kind === 'saw') {
-      // Sits slightly buried in the track until triggered
       this.setAlpha(0.6);
       this.setScale(0.75, 0.75);
       this.y = this.floorY + 10;
@@ -159,12 +203,10 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
       this.setAlpha(0.98);
       this.setScale(1, 1);
     } else if (this.kind === 'launch') {
-      // Disguised flush with the floor until stepped on
       this.setAlpha(0.62);
       this.setScale(1, 0.45);
       this.y = this.floorY + 10;
     } else {
-      // `shift` block
       this.setAlpha(0.94);
       this.setScale(0.9, 0.9);
       this.lethal = true;
@@ -182,6 +224,7 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
 
     if (this.phase === 'armed') {
       const triggered =
+        (this.kind === 'pit' && dx < 72 && Math.abs(player.y - this.floorY) < 76) ||
         (this.kind === 'popspike' && dx < 62 && Math.abs(dy) < 58) ||
         (this.kind === 'crumble' && dx < 46 && Math.abs(player.y - this.floorY) < 42) ||
         (this.kind === 'drop' && dx < 52 && dy > 0 && dy < 200) ||
@@ -192,7 +235,13 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
       if (triggered) {
         this.phase = 'telegraph';
         this.timerMs = 0;
-        synth.play(this.kind === 'crumble' ? 'crumble' : this.kind === 'fakedoor' ? 'troll' : 'trap');
+        synth.play(
+          this.kind === 'crumble' || this.kind === 'pit'
+            ? 'crumble'
+            : this.kind === 'fakedoor'
+              ? 'troll'
+              : 'trap',
+        );
         if (!this.taunted) {
           this.taunted = true;
           bus.emit('toast', { text: TAUNTS[this.kind] });
@@ -204,25 +253,31 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
     this.timerMs += dt;
 
     if (this.phase === 'telegraph') {
-      const shake = Math.sin(this.timerMs * 0.14) * 3;
-      this.x = this.homeX + shake;
-      this.setTint(0xffd166);
+      const shake = Math.sin(this.timerMs * 0.16) * 2.8;
+      if (this.kind === 'pit') {
+        this.positionPitTiles(0, shake, 1);
+      } else {
+        this.x = this.homeX + shake;
+        this.setTint(0xffd166);
+      }
       if (this.kind === 'saw') {
         this.angle += dt * 0.55;
       }
 
       const telegraphMs =
-        this.kind === 'crumble'
-          ? 260
-          : this.kind === 'drop'
-            ? 160
-            : this.kind === 'shift'
-              ? 140
-              : this.kind === 'saw'
-                ? 220
-                : this.kind === 'fakedoor'
-                  ? 180
-                  : 190;
+        this.kind === 'pit'
+          ? 120
+          : this.kind === 'crumble'
+            ? 260
+            : this.kind === 'drop'
+              ? 160
+              : this.kind === 'shift'
+                ? 140
+                : this.kind === 'saw'
+                  ? 220
+                  : this.kind === 'fakedoor'
+                    ? 180
+                    : 190;
 
       if (this.timerMs >= telegraphMs) {
         this.phase = 'active';
@@ -246,6 +301,15 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
 
   private enterActive(): void {
     if (this.kind === 'launch') return;
+
+    if (this.kind === 'pit') {
+      // Instantly open the physical pit right beneath/ahead of the player!
+      this.setPitOpen(true);
+      this.gameScene.burst(this.homeX, this.floorY + 14, 0xc98a4b, 16);
+      this.gameScene.shakeCamera(110, 0.005);
+      return;
+    }
+
     this.lethal = true;
 
     if (this.kind === 'popspike') {
@@ -272,7 +336,6 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
       this.gameScene.burst(this.x, this.y, 0xffd166, 10);
       this.gameScene.shakeCamera(65, 0.003);
     } else if (this.kind === 'fakedoor') {
-      // Morph decoy portal into jagged crimson spikes!
       this.setTexture(TEX.trapPop);
       this.setTint(0xff3b6b);
       this.setScale(1.15, 1.15);
@@ -283,6 +346,24 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
   }
 
   private stepActive(dt: number): void {
+    if (this.kind === 'pit') {
+      // Rapidly slide left & right ground slabs apart by 30px, hold pit open 2.6s, then close cleanly
+      if (this.timerMs < 2400) {
+        this.pitSplitOffset = Math.min(30, this.pitSplitOffset + (260 * dt) / 1000);
+        this.positionPitTiles(this.pitSplitOffset, 0, Math.max(0.22, 1 - this.pitSplitOffset / 36));
+      } else {
+        this.pitSplitOffset = Math.max(0, this.pitSplitOffset - (140 * dt) / 1000);
+        this.positionPitTiles(this.pitSplitOffset, 0, Math.min(1, 0.25 + (1 - this.pitSplitOffset / 30) * 0.75));
+        if (this.pitSplitOffset <= 0.5) {
+          this.positionPitTiles(0, 0, 1);
+          this.setPitOpen(false);
+          this.phase = 'cooldown';
+          this.timerMs = 0;
+        }
+      }
+      return;
+    }
+
     if (this.kind === 'popspike') {
       if (this.timerMs >= 1350) {
         this.lethal = false;
@@ -329,7 +410,6 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
         }
       }
     } else if (this.kind === 'saw') {
-      // Spin rapidly and physically chase the player's horizontal position along a bounded track
       this.angle += dt * 0.9;
       const player = this.gameScene.player;
       const chaseDir = player ? Math.sign(player.x - this.x) || 1 : Math.sign(this.targetX - this.homeX) || 1;

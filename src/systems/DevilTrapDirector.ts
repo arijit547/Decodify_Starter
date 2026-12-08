@@ -5,6 +5,7 @@ import type { LevelDef } from '@/types';
 
 /**
  * 100% physical Level Devil traps:
+ * - `pit`: sudden 2-tile wide splitting ground chasm that opens right under your feet!
  * - `popspike`: hidden floor spikes popping up
  * - `crumble`: fake solid floor shattering into a hazard
  * - `drop`: spiked ceiling crusher slamming down
@@ -14,6 +15,7 @@ import type { LevelDef } from '@/types';
  * - `launch`: hidden pressurized piston pad catapulting the player upward
  */
 export type DevilTrapKind =
+  | 'pit'
   | 'popspike'
   | 'crumble'
   | 'drop'
@@ -80,9 +82,11 @@ export function planDevilTraps(
   const protectedZones: Array<{ x: number; radius: number }> = [
     { x: Math.floor(def.playerStart.x), radius: 5 },
   ];
+  const occupiedCols = new Set<number>();
 
   for (const obj of objects) {
     const ox = Math.floor(obj.x);
+    occupiedCols.add(ox);
     if (obj.type === 'goal') {
       protectedZones.push({ x: ox, radius: 3 });
     } else if (obj.type === 'checkpoint' || obj.type === 'npc.keeper') {
@@ -96,8 +100,15 @@ export function planDevilTraps(
     protectedZones.some((z) => Math.abs(tx - z.x) <= z.radius);
 
   // Collect all valid flat solid floor columns with at least 2 empty tiles headroom
-  const candidates: Array<{ tx: number; ty: number; hasHighCeiling: boolean; flatRun: boolean }> = [];
-  for (let x = 2; x < width - 2; x++) {
+  const candidates: Array<{
+    tx: number;
+    ty: number;
+    hasHighCeiling: boolean;
+    flatRun: boolean;
+    canPitSplit: boolean;
+  }> = [];
+
+  for (let x = 2; x < width - 3; x++) {
     if (isProtected(x)) continue;
     for (let y = 3; y < height - 1; y++) {
       const below = kindAt(x, y + 1);
@@ -122,7 +133,19 @@ export function planDevilTraps(
         kindAt(x + 1, y + 1) === 'solid' &&
         kindAt(x + 2, y + 1) === 'solid';
 
-      candidates.push({ tx: x, ty: y, hasHighCeiling, flatRun });
+      // A splitting ground pit needs 2 flat solid tiles (`x`, `x+1`) framed by solid ledges (`x-1`, `x+2`),
+      // with empty headroom above both tiles and no objects sitting right over the split seam.
+      const canPitSplit =
+        flatRun &&
+        !isProtected(x + 1) &&
+        !occupiedCols.has(x) &&
+        !occupiedCols.has(x + 1) &&
+        kindAt(x + 1, y) === null &&
+        kindAt(x + 1, y - 1) === null &&
+        kindAt(x + 2, y) !== 'spike' &&
+        kindAt(x - 1, y) !== 'spike';
+
+      candidates.push({ tx: x, ty: y, hasHighCeiling, flatRun, canPitSplit });
       break;
     }
   }
@@ -139,6 +162,17 @@ export function planDevilTraps(
   const chosen: DevilTrapPlan[] = [];
   const usedCols: number[] = [];
   let hasFakeDoor = false;
+  let pitCount = 0;
+  const maxPits = chaos === 'insane' ? 3 : 2;
+
+  // First guarantee at least 1 signature splitting ground pit whenever the map has a clean flat floor!
+  for (const cand of candidates) {
+    if (!cand.canPitSplit) continue;
+    chosen.push({ kind: 'pit', tx: cand.tx, ty: cand.ty });
+    usedCols.push(cand.tx);
+    pitCount += 1;
+    break;
+  }
 
   for (const cand of candidates) {
     if (chosen.length >= targetCount) break;
@@ -149,19 +183,22 @@ export function planDevilTraps(
     let dx: number | undefined;
     let ceilingY: number | undefined;
 
-    if (roll < 0.21) {
+    if (roll < 0.16 && cand.canPitSplit && pitCount < maxPits) {
+      kind = 'pit';
+      pitCount += 1;
+    } else if (roll < 0.33) {
       kind = 'popspike';
-    } else if (roll < 0.39) {
+    } else if (roll < 0.48) {
       kind = 'crumble';
-    } else if (roll < 0.54 && cand.hasHighCeiling) {
+    } else if (roll < 0.61 && cand.hasHighCeiling) {
       kind = 'drop';
       ceilingY = Math.max(2, cand.ty - 4);
-    } else if (roll < 0.68 && cand.flatRun) {
+    } else if (roll < 0.74 && cand.flatRun) {
       kind = 'saw';
       dx = rand() < 0.5 ? 5 : -5;
-    } else if (roll < 0.80 && cand.hasHighCeiling) {
+    } else if (roll < 0.85 && cand.hasHighCeiling) {
       kind = 'launch';
-    } else if (roll < 0.89 && !hasFakeDoor && def.id !== '1-1' && cand.tx > width * 0.35 && cand.tx < width * 0.8) {
+    } else if (roll < 0.92 && !hasFakeDoor && def.id !== '1-1' && cand.tx > width * 0.35 && cand.tx < width * 0.8) {
       kind = 'fakedoor';
       hasFakeDoor = true;
     } else {
