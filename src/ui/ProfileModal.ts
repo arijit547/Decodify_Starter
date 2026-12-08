@@ -7,6 +7,7 @@ import {
   profileManager,
   sanitizePlayerName,
   type BuiltInAvatarId,
+  type MusicMode,
   type PixelResolution,
   type PixelStyle,
   type TrapChaos,
@@ -25,7 +26,7 @@ import {
  * Opens the OLED Cyber Profile, 2D Pixel Avatar Studio (built-in + photo-to-pixel
  * converter), and Game Settings modal.
  */
-export function openProfileModal(game?: Phaser.Game, onSaved?: () => void): void {
+export function openProfileModal(game?: Phaser.Game, onSaved?: () => void, initialTab: 'game' | 'profile' = 'game'): void {
   mountModal(
     game,
     (modal, close) => {
@@ -36,8 +37,8 @@ export function openProfileModal(game?: Phaser.Game, onSaved?: () => void): void
       let draftCustomUrl: string | undefined = current.customAvatarDataUrl;
       let draftRes: PixelResolution = current.pixelResolution;
       let draftStyle: PixelStyle = current.pixelStyle;
-      let draftSfx = current.settings.sfxEnabled;
-      let draftMusic = current.settings.musicEnabled;
+      let draftSfx = !synth.muted;
+      let draftMusicMode: MusicMode = current.settings.musicMode;
       let draftShake = current.settings.screenShake;
       let draftChaos: TrapChaos = current.settings.trapChaos;
 
@@ -47,14 +48,27 @@ export function openProfileModal(game?: Phaser.Game, onSaved?: () => void): void
       modal.innerHTML = `
         <div class="dcd-header">
           <div>
-            <h2 class="dcd-title">PLAYER PROFILE &amp; SETTINGS</h2>
-            <p class="dcd-subtitle">Callsign · 2D Pixel Avatar Studio · Physical Trap &amp; Audio Settings</p>
+            <h2 class="dcd-title">Settings</h2>
           </div>
-          <button type="button" class="dcd-btn dcd-btn-ghost" data-close>CLOSE [ESC]</button>
+          <button type="button" class="dcd-btn dcd-btn-ghost" data-close>Close</button>
         </div>
 
-        <div class="dcd-section">
-          <p class="dcd-section-title">1. Player Callsign &amp; Live 2D Sprite Preview</p>
+        <div class="dcd-tabs dcd-pill-row" role="tablist" aria-label="Settings">
+          <button type="button" class="dcd-pill" role="tab" id="dcd-tab-game" aria-controls="dcd-settings-game">Game</button>
+          <button type="button" class="dcd-pill" role="tab" id="dcd-tab-profile" aria-controls="dcd-settings-profile">Profile</button>
+          <button type="button" class="dcd-pill" role="tab" id="dcd-tab-avatar" aria-controls="dcd-settings-avatar">Avatar</button>
+        </div>
+
+        <section id="dcd-settings-game" role="tabpanel" aria-labelledby="dcd-tab-game" class="dcd-section">
+          <div class="dcd-settings-grid">
+            <button type="button" id="dcd-set-sfx" class="dcd-toggle-btn"></button>
+            <button type="button" id="dcd-set-music" class="dcd-toggle-btn"></button>
+            <button type="button" id="dcd-set-shake" class="dcd-toggle-btn"></button>
+            <button type="button" id="dcd-set-chaos" class="dcd-toggle-btn"></button>
+          </div>
+        </section>
+
+        <section id="dcd-settings-profile" role="tabpanel" aria-labelledby="dcd-tab-profile" class="dcd-section" hidden>
           <div style="display:flex; gap:16px; align-items:center; flex-wrap:wrap;">
             <div style="display:flex; flex-direction:column; align-items:center; gap:6px; min-width:96px;">
               <canvas id="dcd-hero-preview" width="96" height="96" class="dcd-pixel-img" style="border:2px solid #22d3ee;"></canvas>
@@ -62,23 +76,24 @@ export function openProfileModal(game?: Phaser.Game, onSaved?: () => void): void
             </div>
             <div style="flex:1; min-width:220px;">
               <label for="dcd-name-input" style="display:block; font-size:11px; color:#94b8db; margin-bottom:6px; font-family:ui-monospace,monospace;">
-                HACKER CALLSIGN (SHOWN IN HUD &amp; LEADERBOARD)
+                Player name
               </label>
               <input id="dcd-name-input" class="dcd-input" type="text" maxlength="14" placeholder="ENTER NAME..." />
               <p style="margin:6px 0 0; font-size:11px; color:#94a3b8; font-family:ui-monospace,monospace;">
-                Letters, numbers, _ and - (max 14 chars). Saved automatically in browser storage.
+                Up to 14 characters. Use letters, numbers, spaces, _ or -.
               </p>
             </div>
           </div>
-        </div>
+        </section>
+
+        <section id="dcd-settings-avatar" role="tabpanel" aria-labelledby="dcd-tab-avatar" hidden>
+          <div class="dcd-section">
+            <p class="dcd-section-title">Choose an avatar</p>
+            <div id="dcd-avatar-grid" class="dcd-avatar-grid"></div>
+          </div>
 
         <div class="dcd-section">
-          <p class="dcd-section-title">2. Built-in 2D Pixel Avatars</p>
-          <div id="dcd-avatar-grid" class="dcd-avatar-grid"></div>
-        </div>
-
-        <div class="dcd-section">
-          <p class="dcd-section-title">3. Upload Your Photo → 2D Pixel-Art Avatar Converter</p>
+          <p class="dcd-section-title">Create a pixel avatar from a photo</p>
           <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
             <input id="dcd-photo-input" type="file" accept="image/*" style="display:none;" />
             <button type="button" id="dcd-upload-btn" class="dcd-btn dcd-btn-accent">UPLOAD PHOTO</button>
@@ -97,23 +112,15 @@ export function openProfileModal(game?: Phaser.Game, onSaved?: () => void): void
             </div>
           </div>
           <p id="dcd-upload-status" style="margin:8px 0 0; font-size:11px; color:#bae6fd; font-family:ui-monospace,monospace;">
-            Upload any PNG/JPG/WebP photo — we crop, quantize &amp; pixelify it directly onto your playable 2D character!
+            Choose a PNG, JPG, or WebP photo.
           </p>
         </div>
 
-        <div class="dcd-section">
-          <p class="dcd-section-title">4. Game &amp; Physical Trap Settings</p>
-          <div class="dcd-settings-grid">
-            <button type="button" id="dcd-set-sfx" class="dcd-toggle-btn"></button>
-            <button type="button" id="dcd-set-music" class="dcd-toggle-btn"></button>
-            <button type="button" id="dcd-set-shake" class="dcd-toggle-btn"></button>
-            <button type="button" id="dcd-set-chaos" class="dcd-toggle-btn"></button>
-          </div>
-        </div>
+        </section>
 
         <div class="dcd-footer">
-          <button type="button" class="dcd-btn dcd-btn-ghost" data-close>CANCEL</button>
-          <button type="button" id="dcd-save-btn" class="dcd-btn dcd-btn-primary">SAVE &amp; APPLY</button>
+          <button type="button" class="dcd-btn dcd-btn-ghost" data-close>Cancel</button>
+          <button type="button" id="dcd-save-btn" class="dcd-btn dcd-btn-primary">Save Changes</button>
         </div>
       `;
 
@@ -130,6 +137,27 @@ export function openProfileModal(game?: Phaser.Game, onSaved?: () => void): void
       const shakeBtn = modal.querySelector<HTMLButtonElement>('#dcd-set-shake')!;
       const chaosBtn = modal.querySelector<HTMLButtonElement>('#dcd-set-chaos')!;
       const saveBtn = modal.querySelector<HTMLButtonElement>('#dcd-save-btn')!;
+      const tabs = Array.from(modal.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+      const selectTab = (index: number) => {
+        tabs.forEach((tab, position) => {
+          const selected = position === index;
+          tab.setAttribute('aria-selected', String(selected));
+          tab.tabIndex = selected ? 0 : -1;
+          const panel = modal.querySelector<HTMLElement>('#' + tab.getAttribute('aria-controls'));
+          if (panel) panel.hidden = !selected;
+        });
+      };
+      tabs.forEach((tab, index) => {
+        tab.addEventListener('click', () => selectTab(index));
+        tab.addEventListener('keydown', (event) => {
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+          event.preventDefault();
+          const next = (index + tabs.length + (event.key === 'ArrowLeft' ? -1 : 1)) % tabs.length;
+          selectTab(next);
+          tabs[next].focus();
+        });
+      });
+      selectTab(initialTab === 'profile' ? 1 : 0);
 
       nameInput.value = draftName;
       // Stop propagation so Phaser never intercepts keys while typing a custom name
@@ -138,7 +166,6 @@ export function openProfileModal(game?: Phaser.Game, onSaved?: () => void): void
           if (e.key !== 'Escape') e.stopPropagation();
         });
       }
-      setTimeout(() => nameInput.focus(), 30);
 
       const renderHeroPreview = async () => {
         const ctx = previewCanvas.getContext('2d');
@@ -170,7 +197,8 @@ export function openProfileModal(game?: Phaser.Game, onSaved?: () => void): void
             pixelStyle: draftStyle,
             settings: {
               sfxEnabled: draftSfx,
-              musicEnabled: draftMusic,
+              musicEnabled: draftMusicMode !== 'off',
+              musicMode: draftMusicMode,
               screenShake: draftShake,
               trapChaos: draftChaos,
             },
@@ -224,10 +252,12 @@ export function openProfileModal(game?: Phaser.Game, onSaved?: () => void): void
 
       const refreshSettings = () => {
         sfxBtn.className = `dcd-toggle-btn ${draftSfx ? 'on' : ''}`;
-        sfxBtn.innerHTML = `<span>SFX AUDIO</span><span>${draftSfx ? 'ON' : 'OFF'}</span>`;
+        sfxBtn.innerHTML = `<span>SOUND</span><span>${draftSfx ? 'ON' : 'OFF'}</span>`;
 
-        musicBtn.className = `dcd-toggle-btn ${draftMusic ? 'on' : ''}`;
-        musicBtn.innerHTML = `<span>SYNTH MUSIC</span><span>${draftMusic ? 'ON' : 'OFF'}</span>`;
+        musicBtn.className = `dcd-toggle-btn ${
+          draftMusicMode === 'adaptive' ? 'chaos-devil' : draftMusicMode === 'chill' ? 'on' : ''
+        }`;
+        musicBtn.innerHTML = `<span>BG MUSIC</span><span>${draftMusicMode.toUpperCase()}</span>`;
 
         shakeBtn.className = `dcd-toggle-btn ${draftShake ? 'on' : ''}`;
         shakeBtn.innerHTML = `<span>SCREEN SHAKE</span><span>${draftShake ? 'ON' : 'OFF'}</span>`;
@@ -307,7 +337,8 @@ export function openProfileModal(game?: Phaser.Game, onSaved?: () => void): void
         refreshSettings();
       });
       musicBtn.addEventListener('click', () => {
-        draftMusic = !draftMusic;
+        draftMusicMode =
+          draftMusicMode === 'adaptive' ? 'chill' : draftMusicMode === 'chill' ? 'off' : 'adaptive';
         refreshSettings();
       });
       shakeBtn.addEventListener('click', () => {
@@ -333,14 +364,16 @@ export function openProfileModal(game?: Phaser.Game, onSaved?: () => void): void
           pixelStyle: draftStyle,
           settings: {
             sfxEnabled: draftSfx,
-            musicEnabled: draftMusic,
+            musicEnabled: draftMusicMode !== 'off',
+            musicMode: draftMusicMode,
             screenShake: draftShake,
             trapChaos: draftChaos,
           },
         });
 
         synth.setMuted(!saved.settings.sfxEnabled);
-        synth.setMusicEnabled(saved.settings.musicEnabled);
+        synth.setMusicEnabled(saved.settings.musicMode !== 'off');
+        synth.setAdaptiveMusic(saved.settings.musicMode === 'adaptive');
 
         if (game) {
           refreshHeroAvatarTexture(game.textures, saved);

@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
     />
-    <meta name="theme-color" content="#0d1117" />
+    <meta name="theme-color" content="#0a1020" />
     <meta
       name="description"
       content="Decodify: a playable, hackable 2D platformer starter kit for the Decode December Online Preliminary Hackathon."
@@ -15,7 +15,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d1117'/%3E%3Ccircle cx='16' cy='16' r='8' fill='%23ffd166'/%3E%3C/svg%3E"
     />
-    <title>Decodify | Hack the Game - Decode December Hackathon 2026</title>
+    <title>Decodify</title>
     <style>
       html,
       body {
@@ -24,9 +24,8 @@
         width: 100%;
         height: 100%;
         overflow: hidden;
-        background: #0d1117;
+        background: #080d19;
         overscroll-behavior: none;
-        touch-action: none;
         font-family:
           system-ui,
           -apple-system,
@@ -45,10 +44,71 @@
       #game canvas {
         display: block;
         image-rendering: pixelated;
+        touch-action: none;
       }
+
+      #boot-splash {
+        position: fixed;
+        z-index: 5;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        background: radial-gradient(ellipse at 50% 38%, #172642, #080d19 65%);
+        color: #edf5ff;
+      }
+
+      .boot-card {
+        width: min(360px, calc(100vw - 64px));
+        text-align: center;
+      }
+
+      .boot-mark {
+        display: inline-block;
+        width: 21px;
+        height: 21px;
+        margin-bottom: 20px;
+        transform: rotate(45deg);
+        border: 2px solid #67ebd5;
+        background: #67ebd5;
+        box-shadow: 0 0 28px #67ebd56a, inset 0 0 0 5px #172642;
+      }
+
+      .boot-title {
+        display: block;
+        margin-bottom: 31px;
+        font: 900 clamp(32px, 8vw, 48px)/1 "Arial Black", system-ui, sans-serif;
+        letter-spacing: -0.04em;
+      }
+
+      .boot-status {
+        display: flex;
+        justify-content: space-between;
+        font: 12px ui-monospace, monospace;
+        color: #b3c6da;
+      }
+
+      #boot-percent { color: #67ebd5; }
+
+      #boot-progress {
+        display: block;
+        width: 100%;
+        height: 6px;
+        margin-top: 12px;
+        appearance: none;
+        overflow: hidden;
+        border: 0;
+        border-radius: 6px;
+        background: #293a55;
+        color: #67ebd5;
+      }
+
+      #boot-progress::-webkit-progress-bar { background: #293a55; }
+      #boot-progress::-webkit-progress-value { background: #67ebd5; transition: width 160ms ease-out; }
+      #boot-progress::-moz-progress-bar { background: #67ebd5; }
 
       #boot-error {
         position: fixed;
+        z-index: 6;
         inset: 0;
         display: none;
         place-content: center;
@@ -61,10 +121,22 @@
     </style>
   </head>
   <body>
+    <div id="boot-splash">
+      <div class="boot-card">
+        <span class="boot-mark" aria-hidden="true"></span>
+        <strong class="boot-title">DECODIFY</strong>
+        <div class="boot-status" role="status">
+          <span id="boot-status">Starting game</span>
+          <span id="boot-percent">0%</span>
+        </div>
+        <progress id="boot-progress" aria-label="Loading Decodify" value="0" max="100"></progress>
+      </div>
+    </div>
     <div id="game"></div>
     <pre id="boot-error"></pre>
     <script type="module">
       import('./src/main.ts').catch((error) => {
+        document.getElementById('boot-splash')?.remove();
         const el = document.getElementById('boot-error');
         el.style.display = 'grid';
         el.textContent = 'The game failed to start:\n\n' + (error?.stack || error);

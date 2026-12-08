@@ -234,6 +234,7 @@ export interface GenerateVaultOptions {
   seed?: number;
   checkHealth?: () => Promise<boolean>;
   askRaw?: (prompt: string, system: string) => Promise<string | null>;
+  shouldApply?: () => boolean;
 }
 
 /**
@@ -248,13 +249,17 @@ export async function generateVaultLevel(
   const healthFn = options.checkHealth ?? (() => checkAiHealth());
   const askRawFn =
     options.askRaw ?? ((prompt: string, system: string) => ask(prompt, { system, temperature: 0.6 }));
+  const finish = (level: LevelDef, source: AiVaultSource, label: string): VaultGenerationResult => {
+    if (options.shouldApply?.() !== false) {
+      registerLevel(level);
+      setAiStatus(source === 'live-ai' ? 'online' : 'offline', label);
+    }
+    return { level, source, seed };
+  };
 
   const online = await healthFn();
   if (!online) {
-    const fallback = buildProceduralFallbackLevel(seed);
-    registerLevel(fallback);
-    setAiStatus('offline', `AI: OFFLINE SEED #${seed}`);
-    return { level: fallback, source: 'offline-seed', seed };
+    return finish(buildProceduralFallbackLevel(seed), 'offline-seed', `AI: OFFLINE SEED #${seed}`);
   }
 
   const basePrompt = `Generate Decodify Neural Vault #${seed} (44x15 tiles, theme "${seed % 2 === 0 ? 'cyber' : 'core'}"). Make jumps fun and fair with alternating [0]/[1] block.phase platforms.`;
@@ -262,9 +267,7 @@ export async function generateVaultLevel(
   const first = parseCandidate(firstRaw);
 
   if (first.level) {
-    registerLevel(first.level);
-    setAiStatus('online', `AI: LIVE GATEWAY #${seed}`);
-    return { level: first.level, source: 'live-ai', seed };
+    return finish(first.level, 'live-ai', `AI: LIVE GATEWAY #${seed}`);
   }
 
   // Single error-feedback retry (per docs/AI.md Section 4)
@@ -273,15 +276,10 @@ export async function generateVaultLevel(
   const second = parseCandidate(secondRaw);
 
   if (second.level) {
-    registerLevel(second.level);
-    setAiStatus('online', `AI: LIVE GATEWAY #${seed}`);
-    return { level: second.level, source: 'live-ai', seed };
+    return finish(second.level, 'live-ai', `AI: LIVE GATEWAY #${seed}`);
   }
 
-  const fallback = buildProceduralFallbackLevel(seed);
-  registerLevel(fallback);
-  setAiStatus('offline', `AI: FALLBACK SEED #${seed}`);
-  return { level: fallback, source: 'offline-seed', seed };
+  return finish(buildProceduralFallbackLevel(seed), 'offline-seed', `AI: FALLBACK SEED #${seed}`);
 }
 
 export interface DialogueNpcTarget {

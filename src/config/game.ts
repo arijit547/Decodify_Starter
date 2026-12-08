@@ -42,4 +42,5 @@ export const SCENES = {
 } as const;
 
 export const SAVE_KEY = 'decodify.save.v1';
+export const BOSS_PLAYER_MAX_HP = 100;
 export const TUNING_KEY = 'decodify.tuning.v1';

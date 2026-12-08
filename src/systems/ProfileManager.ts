@@ -12,6 +12,7 @@ export type BuiltInAvatarId =
 export type PixelStyle = 'true' | 'cyber' | 'gameboy';
 export type PixelResolution = 12 | 16 | 20;
 export type TrapChaos = 'normal' | 'devil' | 'insane';
+export type MusicMode = 'adaptive' | 'chill' | 'off';
 
 export interface BuiltInAvatarDef {
   id: BuiltInAvatarId;
@@ -148,6 +149,7 @@ export const BUILT_IN_AVATARS: readonly BuiltInAvatarDef[] = [
 export interface GameSettings {
   sfxEnabled: boolean;
   musicEnabled: boolean;
+  musicMode: MusicMode;
   screenShake: boolean;
   trapChaos: TrapChaos;
 }
@@ -200,6 +202,7 @@ export function createDefaultProfile(): PlayerProfile {
     settings: {
       sfxEnabled: true,
       musicEnabled: true,
+      musicMode: 'adaptive',
       screenShake: true,
       trapChaos: 'devil',
     },
@@ -311,6 +314,12 @@ export class ProfileManager {
         parsed.settings?.trapChaos === 'normal' || parsed.settings?.trapChaos === 'insane'
           ? parsed.settings.trapChaos
           : 'devil';
+      const musicMode: MusicMode =
+        parsed.settings?.musicMode === 'chill' || parsed.settings?.musicMode === 'off'
+          ? parsed.settings.musicMode
+          : parsed.settings?.musicEnabled === false
+            ? 'off'
+            : 'adaptive';
 
       return {
         name: sanitizePlayerName(typeof parsed.name === 'string' ? parsed.name : fallback.name),
@@ -321,7 +330,8 @@ export class ProfileManager {
         pixelStyle,
         settings: {
           sfxEnabled: parsed.settings?.sfxEnabled ?? true,
-          musicEnabled: parsed.settings?.musicEnabled ?? true,
+          musicEnabled: musicMode !== 'off',
+          musicMode,
           screenShake: parsed.settings?.screenShake ?? true,
           trapChaos,
         },

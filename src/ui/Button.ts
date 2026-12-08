@@ -7,181 +7,106 @@ export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'accent' | 'suc
 export interface ButtonOptions {
   width?: number;
   height?: number;
-  primary?: boolean;
   variant?: ButtonVariant;
   hotkey?: string;
   depth?: number;
   fontSize?: string;
+  align?: 'left' | 'center';
   onClick: () => void;
 }
 
-interface VariantPalette {
-  normal: number;
+interface Palette {
+  fill: number;
   hover: number;
-  pressed: number;
-  border: number;
-  borderHover: number;
-  gloss: number;
-  shadow: number;
+  line: number;
   text: string;
-  badgeBg: string;
-  badgeFg: string;
+  key: string;
 }
 
-/**
- * High-contrast OLED Cyber Gaming button palette (`ui-ux-pro-max`).
- * Every text/fill pair maintains >= 7:1 contrast on dark modal surfaces.
- */
-const PALETTES: Record<ButtonVariant, VariantPalette> = {
-  primary: {
-    normal: 0x06b6d4,
-    hover: 0x22d3ee,
-    pressed: 0x0891b2,
-    border: 0xa5f3fc,
-    borderHover: 0xffffff,
-    gloss: 0xecfeff,
-    shadow: 0x033847,
-    text: '#04121f',
-    badgeBg: '#042f40',
-    badgeFg: '#67e8f9',
-  },
-  secondary: {
-    normal: 0x1d4ed8,
-    hover: 0x2563eb,
-    pressed: 0x1e40af,
-    border: 0x93c5fd,
-    borderHover: 0xffffff,
-    gloss: 0xdbeafe,
-    shadow: 0x0f2559,
-    text: '#ffffff',
-    badgeBg: '#0c1f4a',
-    badgeFg: '#bfdbfe',
-  },
-  success: {
-    normal: 0x059669,
-    hover: 0x10b981,
-    pressed: 0x047857,
-    border: 0x6ee7b7,
-    borderHover: 0xffffff,
-    gloss: 0xd1fae5,
-    shadow: 0x023828,
-    text: '#ffffff',
-    badgeBg: '#022c22',
-    badgeFg: '#a7f3d0',
-  },
-  danger: {
-    normal: 0xbe123c,
-    hover: 0xe11d48,
-    pressed: 0x9f1239,
-    border: 0xfda4af,
-    borderHover: 0xffffff,
-    gloss: 0xffe4e6,
-    shadow: 0x4c0519,
-    text: '#ffffff',
-    badgeBg: '#4c0519',
-    badgeFg: '#fecdd3',
-  },
-  accent: {
-    normal: 0x7c3aed,
-    hover: 0x9333ea,
-    pressed: 0x6d28d9,
-    border: 0xe9d5ff,
-    borderHover: 0xffffff,
-    gloss: 0xf3e8ff,
-    shadow: 0x3b0764,
-    text: '#ffffff',
-    badgeBg: '#2e1065',
-    badgeFg: '#f5d0fe',
-  },
+const PALETTES: Record<ButtonVariant, Palette> = {
+  primary: { fill: 0x67ebd5, hover: 0xa0ffeb, line: 0xb5ffee, text: '#091720', key: '#254f4a' },
+  secondary: { fill: 0x172137, hover: 0x243853, line: 0x3d5573, text: '#edf5ff', key: '#a6bdcf' },
+  danger: { fill: 0x351e32, hover: 0x512641, line: 0xa75972, text: '#ffd8e0', key: '#e9a6b9' },
+  accent: { fill: 0x2b2441, hover: 0x41345f, line: 0x866bac, text: '#f3e6ff', key: '#d0b4ee' },
+  success: { fill: 0x143931, hover: 0x1c4f44, line: 0x4baa90, text: '#bbfbe9', key: '#93d9c6' },
 };
 
-/**
- * High-contrast luminous menu button with top gloss strip, depth shadow plate,
- * optional keyboard shortcut badge, and hover/focus states.
- * Always renders at `DEPTH.overlay` (unless overridden) so overlay veils never dim it.
- */
 export class Button extends Phaser.GameObjects.Container {
-  private shadowPlate: Phaser.GameObjects.Rectangle;
-  private bg: Phaser.GameObjects.Rectangle;
-  private gloss: Phaser.GameObjects.Rectangle;
-  private labelText: Phaser.GameObjects.Text;
-  private hotkeyBadge?: Phaser.GameObjects.Text;
-  private palette: VariantPalette;
+  private readonly surface: Phaser.GameObjects.Graphics;
+  private readonly labelText: Phaser.GameObjects.Text;
+  private readonly hotkeyBadge?: Phaser.GameObjects.Text;
+  private palette: Palette;
   private hovered = false;
+  private pressed = false;
   private selected = false;
+  private enabled = true;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, label: string, options: ButtonOptions) {
+  constructor(
+    scene: Phaser.Scene,
+    x: number,
+    y: number,
+    label: string,
+    private readonly options: ButtonOptions,
+  ) {
     super(scene, x, y);
-
     const width = options.width ?? 268;
-    const height = options.height ?? 48;
-    const variant: ButtonVariant = options.variant ?? (options.primary ? 'primary' : 'secondary');
-    this.palette = PALETTES[variant];
-
-    this.shadowPlate = scene.add
-      .rectangle(0, 4, width, height, this.palette.shadow, 0.95)
-      .setOrigin(0.5);
-
-    this.bg = scene.add.rectangle(0, 0, width, height, this.palette.normal, 1).setOrigin(0.5);
-    this.bg.setStrokeStyle(2, this.palette.border, 0.92);
-
-    this.gloss = scene.add
-      .rectangle(0, -height / 2 + 4, width - 8, 5, this.palette.gloss, 0.28)
-      .setOrigin(0.5);
-
-    const hasHotkey = Boolean(options.hotkey);
-    const labelX = hasHotkey ? -22 : 0;
-
+    const height = options.height ?? 46;
+    this.palette = PALETTES[options.variant ?? 'secondary'];
+    this.surface = scene.add.graphics();
+    const leftAligned = options.align === 'left';
     this.labelText = scene.add
-      .text(labelX, 0, label, {
+      .text(leftAligned ? -width / 2 + 16 : options.hotkey ? -16 : 0, 0, label, {
         fontFamily: GAME.FONT,
-        fontSize: options.fontSize ?? '18px',
+        fontSize: options.fontSize ?? '16px',
         fontStyle: 'bold',
-        color: this.palette.text,
       })
-      .setOrigin(0.5);
-
-    const children: Phaser.GameObjects.GameObject[] = [
-      this.shadowPlate,
-      this.bg,
-      this.gloss,
-      this.labelText,
-    ];
+      .setOrigin(leftAligned ? 0 : 0.5, 0.5);
+    this.add([this.surface, this.labelText]);
 
     if (options.hotkey) {
       this.hotkeyBadge = scene.add
-        .text(width / 2 - 14, 0, options.hotkey, {
+        .text(width / 2 - 12, 0, options.hotkey, {
           fontFamily: GAME.MONO,
-          fontSize: '11px',
+          fontSize: '10px',
           fontStyle: 'bold',
-          color: this.palette.badgeFg,
-          backgroundColor: this.palette.badgeBg,
-          padding: { x: 6, y: 3 },
         })
         .setOrigin(1, 0.5);
-      children.push(this.hotkeyBadge);
+      this.add(this.hotkeyBadge);
     }
 
-    this.add(children);
-    this.setSize(width, height);
-    this.setDepth(options.depth ?? DEPTH.overlay);
+    this.setSize(width, height).setDepth(options.depth ?? DEPTH.overlay);
     this.setInteractive({ useHandCursor: true });
-
     this.on('pointerover', () => {
       this.hovered = true;
-      this.applyVisualState(false);
+      this.redraw();
     });
+    const release = () => {
+      this.pressed = false;
+      this.redraw();
+    };
     this.on('pointerout', () => {
       this.hovered = false;
-      this.applyVisualState(false);
+      release();
     });
+    this.on('pointerupoutside', release);
     this.on('pointerdown', () => {
-      this.applyVisualState(true);
-      synth.play('ui');
-      options.onClick();
+      if (!this.enabled) return;
+      this.pressed = true;
+      this.redraw();
     });
-
+    this.on('pointerup', () => {
+      const wasPressed = this.pressed;
+      release();
+      if (wasPressed) this.activate();
+    });
     scene.add.existing(this);
+    this.redraw();
+  }
+
+  activate(): void {
+    if (!this.enabled || !this.visible) return;
+    synth.play('ui');
+    this.options.onClick();
   }
 
   setLabel(label: string): void {
@@ -190,39 +115,42 @@ export class Button extends Phaser.GameObjects.Container {
 
   setVariant(variant: ButtonVariant): void {
     this.palette = PALETTES[variant];
-    this.shadowPlate.setFillStyle(this.palette.shadow, 0.95);
-    this.gloss.setFillStyle(this.palette.gloss, 0.28);
-    this.labelText.setColor(this.palette.text);
-    this.hotkeyBadge?.setColor(this.palette.badgeFg).setBackgroundColor(this.palette.badgeBg);
-    this.applyVisualState(false);
+    this.redraw();
   }
 
   setSelected(selected: boolean): void {
     this.selected = selected;
-    this.applyVisualState(false);
+    this.redraw();
   }
 
-  private applyVisualState(pressed: boolean): void {
-    const active = this.hovered || this.selected;
-    if (pressed) {
-      this.bg.setFillStyle(this.palette.pressed, 1);
-      this.bg.setStrokeStyle(2.5, this.palette.borderHover, 1);
-      this.bg.setY(2);
-      this.gloss.setY(-this.height / 2 + 6);
-      this.labelText.setY(2);
-      this.hotkeyBadge?.setY(2);
-      return;
-    }
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    this.pressed = false;
+    if (this.input) this.input.cursor = enabled ? 'pointer' : 'default';
+    this.redraw();
+  }
 
-    this.bg.setY(0);
-    this.gloss.setY(-this.height / 2 + 4);
-    this.labelText.setY(0);
-    this.hotkeyBadge?.setY(0);
-    this.bg.setFillStyle(active ? this.palette.hover : this.palette.normal, 1);
-    this.bg.setStrokeStyle(
-      active ? 3 : 2,
-      active ? this.palette.borderHover : this.palette.border,
-      active ? 1 : 0.92,
-    );
+  private redraw(): void {
+    const { width, height, palette, enabled } = this;
+    const active = enabled && (this.hovered || this.selected);
+    const y = -height / 2 + (this.pressed ? 2 : 0);
+    const x = -width / 2;
+    this.surface.clear();
+    this.surface.fillStyle(0x060a15, 0.6).fillRoundedRect(x, -height / 2 + 3, width, height, 7);
+    this.surface
+      .fillStyle(enabled ? (active ? palette.hover : palette.fill) : 0x171e30)
+      .fillRoundedRect(x, y, width, height, 7);
+    this.surface
+      .lineStyle(active ? 2 : 1, active ? 0x91f7e4 : enabled ? palette.line : 0x344056)
+      .strokeRoundedRect(x, y, width, height, 7);
+
+    if (this.hotkeyBadge) {
+      const badgeWidth = this.hotkeyBadge.width + 12;
+      this.surface
+        .fillStyle(0x091220, active ? 0.12 : 0.18)
+        .fillRoundedRect(width / 2 - 6 - badgeWidth, y + height / 2 - 9, badgeWidth, 18, 4);
+    }
+    this.labelText.setY(this.pressed ? 2 : 0).setColor(enabled ? palette.text : '#9caabd');
+    this.hotkeyBadge?.setY(this.pressed ? 2 : 0).setColor(enabled ? palette.key : '#8090a5');
   }
 }

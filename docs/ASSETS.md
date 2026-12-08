@@ -202,3 +202,9 @@ If you distribute a game built from this starter:
 - any third-party art or audio you add keeps its own license — comply with it;
 - if you use a CC-BY asset, put the credit somewhere a player can see it, not
   only in the repository.
+
+## Menu artwork
+
+`public/assets/menu-city.webp` is a 1280×720 illustration created with the built-in ImageGen tool.
+
+> Use case: stylized-concept. Create a wide 16:9 background illustration for the original cyber-platformer Decodify. Pixel-art game key art, confident and hand-crafted like a detailed 32-bit pixel illustration. A black and cobalt armored runner with a small cyan visor and burnt-orange scarf stands on a broken platform on the right third of the frame, angled away toward a giant broken glowing turquoise circuit portal and a dark futuristic city. A few floating circuit fragments, indigo cliffs and selective copper highlights. Strong silhouette, dramatic backlight and stacked angular shapes. The left 48 percent should be very dark deep indigo with sparse quiet detail suitable for a white title and a vertical stack of in-game menu buttons placed later. Deep navy ultramarine violet and cool turquoise, muted amber accent. Full bleed. No words, letters, logos, watermark, buttons, UI, or typography.

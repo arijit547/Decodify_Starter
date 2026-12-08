@@ -1,42 +1,47 @@
 import Phaser from 'phaser';
 import { generateVaultLevel } from '@/ai/oracle';
 import { DEPTH, GAME, SCENES } from '@/config/game';
-import { resolveTheme } from '@/config/theme';
-import { createBackground } from '@/core/background';
-import { bus } from '@/core/EventBus';
 import { synth } from '@/core/synth';
 import { TEX } from '@/core/textures';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { profileManager } from '@/systems/ProfileManager';
 import { save } from '@/systems/SaveManager';
-import { Button } from '@/ui/Button';
+import { Button, type ButtonVariant } from '@/ui/Button';
 import { openLeaderboardModal } from '@/ui/LeaderboardModal';
+import { menuBackdrop, menuPanel, UI } from '@/ui/MenuStyle';
 import { isModalOpen } from '@/ui/OverlayShell';
 import type { DecryptionRank, RunResult } from '@/types';
 
-const RANK_THEME: Record<DecryptionRank, { hex: number; css: string; label: string }> = {
-  S: { hex: 0xffd166, css: '#ffd166', label: 'PERFECT DECRYPTION' },
-  A: { hex: 0x36e6ff, css: '#36e6ff', label: 'CLEAN SIGNAL' },
-  B: { hex: 0xff5ca8, css: '#ff5ca8', label: 'SECTOR CLEARED' },
+const RANK_COLORS: Record<DecryptionRank, { hex: number; text: string }> = {
+  S: { hex: 0xffc686, text: '#ffc686' },
+  A: { hex: 0x67ebd5, text: '#67ebd5' },
+  B: { hex: 0xc9b0ff, text: '#c9b0ff' },
 };
 
 function formatRunTime(ms?: number): string {
-  if (!ms || ms <= 0) return '--:--';
-  const totalSec = ms / 1000;
-  const mins = Math.floor(totalSec / 60)
-    .toString()
-    .padStart(2, '0');
-  const secs = (totalSec % 60).toFixed(2).padStart(5, '0');
-  return `${mins}:${secs}`;
+  if (ms === undefined) return '–';
+  const centiseconds = Math.floor(ms / 10);
+  const minutes = Math.floor(centiseconds / 6000);
+  const seconds = Math.floor(centiseconds / 100) % 60;
+  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}.${(centiseconds % 100).toString().padStart(2, '0')}`;
 }
 
-/**
- * Custom Cyber Decryption / Phase Complete Report Screen (`ResultScene`).
- */
+interface ResultAction {
+  label: string;
+  hotkey: string;
+  variant?: ButtonVariant;
+  run: () => void;
+}
+
 export class ResultScene extends Phaser.Scene {
   private result!: RunResult;
+  private buttons: Button[] = [];
+  private selected = 0;
   private forging = false;
+  private forgeSequence = 0;
+  private forgeButton?: Button;
+  private leaderboardButton?: Button;
 
   constructor() {
     super(SCENES.RESULT);
@@ -45,368 +50,205 @@ export class ResultScene extends Phaser.Scene {
   create(data: RunResult): void {
     this.result = data;
     this.forging = false;
+    this.forgeButton = undefined;
+    this.leaderboardButton = undefined;
+    this.forgeSequence += 1;
     synth.stopMusic();
-
     const complete = data.outcome === 'complete';
-    const isAiVault = data.levelId === 'ai-vault';
+    const isVault = data.levelId === 'ai-vault';
+    const next = isVault ? undefined : nextLevel(data.levelId);
+    menuBackdrop(this, 0.85);
+
+    if (complete) this.buildReport(next === undefined && !isVault);
+    else this.buildFullLoseCutscene(data);
+
+    const retry: ResultAction = { label: 'Retry', hotkey: 'R', run: () => this.retry() };
+    const leaderboard: ResultAction = {
+      label: 'Leaderboard',
+      hotkey: 'L',
+      run: () => openLeaderboardModal(this.game),
+    };
+    const select: ResultAction = {
+      label: 'Level Select',
+      hotkey: 'ESC',
+      run: () => this.toSelect(),
+    };
+    const forge: ResultAction = {
+      label: 'New Vault',
+      hotkey: 'G',
+      variant: 'accent',
+      run: () => void this.forgeNextVault(),
+    };
+    const actions =
+      complete && next
+        ? [
+            { label: 'Next Level', hotkey: 'ENTER', run: () => this.startNext(next.id) },
+            retry,
+            leaderboard,
+            select,
+          ]
+        : isVault
+          ? complete
+            ? [forge, retry, leaderboard, select]
+            : [retry, forge, leaderboard, select]
+          : complete
+            ? [select, retry, leaderboard]
+            : [retry, leaderboard, select];
+
+    const width = actions.length === 4 ? 206 : 224;
+    const gap = 12;
+    const total = width * actions.length + gap * (actions.length - 1);
+    const y = complete ? 464 : 474;
+    this.buttons = actions.map((action, index) => {
+      const x = (GAME.WIDTH - total + width) / 2 + index * (width + gap);
+      const button = new Button(this, x, y, action.label, {
+        width,
+        height: 46,
+        align: 'left',
+        variant: index === 0 ? 'primary' : action.variant,
+        hotkey: action.hotkey,
+        onClick: action.run,
+      });
+      button.on('pointerover', () => this.select(index));
+      if (action === forge) this.forgeButton = button;
+      if (action === leaderboard) this.leaderboardButton = button;
+      return button;
+    });
+    this.select(0);
+
+    if (complete && next) {
+      this.add
+        .text(GAME.WIDTH / 2, 512, `Next  ·  ${next.id}  ${next.name}`, {
+          fontFamily: GAME.MONO,
+          fontSize: '11px',
+          color: UI.muted,
+        })
+        .setOrigin(0.5);
+    }
+
+    const keyboard = this.input.keyboard;
+    keyboard?.on('keydown-LEFT', () => this.move(-1));
+    keyboard?.on('keydown-RIGHT', () => this.move(1));
+    keyboard?.on('keydown-ENTER', (event: KeyboardEvent) => {
+      if (!event.repeat && !isModalOpen()) this.buttons[this.selected]?.activate();
+    });
+    const shortcuts = { R: retry, L: leaderboard, ESC: select, G: forge };
+    Object.entries(shortcuts).forEach(([key, action]) => {
+      keyboard?.on('keydown-' + key, (event: KeyboardEvent) => {
+        const index = actions.indexOf(action);
+        if (index !== -1 && !event.repeat && !isModalOpen()) this.buttons[index]?.activate();
+      });
+    });
+  }
+
+  private buildReport(campaignComplete: boolean): void {
+    const data = this.result;
     const level = getLevel(data.levelId);
-    const next = isAiVault ? undefined : nextLevel(data.levelId);
     const best = save.bestFor(data.levelId);
-    const rankInfo = complete && data.rank ? RANK_THEME[data.rank] : null;
-    const accentHex = complete ? (rankInfo?.hex ?? 0x7ef2d0) : 0xf43f5e;
-    const accentCss = complete ? (rankInfo?.css ?? '#7ef2d0') : '#fb7185';
+    const rank = data.rank ?? 'B';
+    const palette = RANK_COLORS[rank];
 
-    createBackground(this, resolveTheme(complete ? 'cyber' : 'core'), GAME.WIDTH);
-
-    // Subtle dark veil over parallax backdrop (strictly below DEPTH.overlay)
-    this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x060c18, 0.72)
-      .setOrigin(0)
-      .setDepth(DEPTH.overlay - 3);
-
-    // --- Header Banner ---
-    if (complete) {
+    this.add.text(36, 27, campaignComplete ? 'Campaign Complete' : 'Level Complete', {
+      fontFamily: GAME.FONT,
+      fontSize: '38px',
+      fontStyle: 'bold',
+      color: UI.text,
+    });
+    this.add.text(38, 80, `${data.levelId.toUpperCase()}   ·   ${level?.name ?? 'Level'}`, {
+      fontFamily: GAME.MONO,
+      fontSize: '14px',
+      color: UI.muted,
+    });
+    if (data.newBest) {
       this.add
-        .text(GAME.WIDTH / 2, 46, 'PHASE COMPLETE // DECRYPTED', {
-          fontFamily: GAME.FONT,
-          fontSize: '34px',
-          fontStyle: 'bold',
-          color: accentCss,
-          stroke: '#060c18',
-          strokeThickness: 8,
-        })
-        .setOrigin(0.5)
-        .setDepth(DEPTH.overlay);
-
-      const sectorSubtitle = `${level?.id.toUpperCase() ?? data.levelId} · ${level?.name ?? 'Unknown Sector'}${
-        rankInfo ? `   —   ${rankInfo.label}` : ''
-      }`;
-      this.add
-        .text(GAME.WIDTH / 2, 84, sectorSubtitle, {
+        .text(922, 78, 'NEW PERSONAL BEST', {
           fontFamily: GAME.MONO,
-          fontSize: '13px',
+          fontSize: '12px',
           fontStyle: 'bold',
-          color: '#e2eeff',
+          color: UI.amber,
         })
-        .setOrigin(0.5)
-        .setDepth(DEPTH.overlay);
+        .setOrigin(1, 0);
     }
 
-    if (complete) {
-      // --- Center Cyber Decryption Report Card (Victory Screen) ---
-      const cardX = GAME.WIDTH / 2;
-      const cardY = 246;
-      const cardW = 656;
-      const cardH = 248;
+    menuPanel(this, 36, 120, 888, 290, palette.hex);
+    this.add.circle(169, 247, 89, palette.hex, 0.08).setStrokeStyle(1, palette.hex, 0.64);
+    this.add.circle(169, 247, 72, 0x102031).setStrokeStyle(2, palette.hex, 0.82);
+    this.add
+      .text(169, 245, rank, {
+        fontFamily: 'Arial Black, Trebuchet MS, sans-serif',
+        fontSize: '80px',
+        fontStyle: 'bold',
+        color: palette.text,
+      })
+      .setOrigin(0.5);
+    this.add
+      .text(169, 359, 'DECRYPTION RANK', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        color: UI.muted,
+      })
+      .setOrigin(0.5);
 
-      const panel = this.add
-        .rectangle(cardX, cardY, cardW, cardH, 0x0b1526, 0.96)
-        .setOrigin(0.5)
-        .setDepth(DEPTH.overlay - 2);
-      panel.setStrokeStyle(2.5, accentHex, 0.9);
+    const metrics = [
+      ['Score', data.score.toLocaleString('en-US')],
+      ['Clear Time', formatRunTime(data.timeMs)],
+      ['Shards', `${data.shards ?? 0}/${data.totalShards ?? 3}`],
+      ['Coins', String(data.coins)],
+      ['Deaths', String(data.deaths ?? 0)],
+      ['Lives Left', String(data.lives)],
+    ];
+    metrics.forEach(([label, value], index) => {
+      const x = 300 + (index % 3) * 199;
+      const y = 150 + Math.floor(index / 3) * 97;
+      const tile = this.add.graphics();
+      tile.fillStyle(0x19283c).fillRoundedRect(x, y, 183, 79, 8);
+      this.add.text(x + 14, y + 13, label, {
+        fontFamily: GAME.FONT,
+        fontSize: '13px',
+        color: UI.muted,
+      });
+      this.add.text(x + 14, y + 35, value, {
+        fontFamily: GAME.MONO,
+        fontSize: '24px',
+        fontStyle: 'bold',
+        color: UI.text,
+      });
+    });
 
+    this.add.rectangle(300, 354, 581, 1, UI.border).setOrigin(0);
+    this.add.text(300, 373, profileManager.name, {
+      fontFamily: GAME.MONO,
+      fontSize: '12px',
+      fontStyle: 'bold',
+      color: UI.accent,
+    });
+    if (best) {
       this.add
-        .rectangle(cardX, cardY - cardH / 2 + 4, cardW - 6, 5, accentHex, 0.98)
-        .setOrigin(0.5)
-        .setDepth(DEPTH.overlay - 1);
-
-      const leftX = cardX - cardW / 2 + 34;
-      const topY = cardY - cardH / 2 + 28;
-
-      if (data.newBest) {
-        this.add
-          .text(leftX, topY, '★ NEW SECTOR RECORD', {
+        .text(
+          881,
+          373,
+          `Best  ${best.score.toLocaleString('en-US')} pts  ·  ${formatRunTime(best.bestTimeMs)}`,
+          {
             fontFamily: GAME.MONO,
-            fontSize: '11px',
-            fontStyle: 'bold',
-            color: '#06101f',
-            backgroundColor: '#ffd166',
-            padding: { x: 8, y: 3 },
-          })
-          .setOrigin(0, 0)
-          .setDepth(DEPTH.overlay);
-      }
-
-      const totalShards = data.totalShards ?? 3;
-      const gotShards = data.shards ?? 0;
-      const shardIcons = '◆ '.repeat(gotShards) + '◇ '.repeat(Math.max(0, totalShards - gotShards));
-
-      this.add
-        .text(leftX, topY + 30, 'CIPHER SHARDS', {
-          fontFamily: GAME.MONO,
-          fontSize: '11px',
-          color: '#8cb3dc',
-        })
-        .setOrigin(0, 0)
-        .setDepth(DEPTH.overlay);
-
-      this.add
-        .text(leftX, topY + 46, `${shardIcons.trim()}  (${gotShards}/${totalShards})`, {
-          fontFamily: GAME.MONO,
-          fontSize: '18px',
-          fontStyle: 'bold',
-          color: '#22f5d4',
-        })
-        .setOrigin(0, 0)
-        .setDepth(DEPTH.overlay);
-
-      const scoreValueText = this.add
-        .text(leftX, topY + 86, 'SCORE        0 pts', {
-          fontFamily: GAME.MONO,
-          fontSize: '16px',
-          fontStyle: 'bold',
-          color: '#ffffff',
-        })
-        .setOrigin(0, 0)
-        .setDepth(DEPTH.overlay);
-
-      const counter = { value: 0 };
-      this.tweens.add({
-        targets: counter,
-        value: data.score,
-        duration: 550,
-        ease: 'Cubic.easeOut',
-        onUpdate: () => {
-          scoreValueText.setText(`SCORE        ${Math.round(counter.value)} pts`);
-        },
-      });
-
-      const rows = [
-        `RUNNER       ${profileManager.name}`,
-        `CLEAR TIME   ${formatRunTime(data.timeMs)}   ·   DEATHS ${data.deaths ?? 0}`,
-        `COINS        ${data.coins}   ·   INTEGRITY ${'♥'.repeat(data.lives)}${'♡'.repeat(Math.max(0, 3 - data.lives))}`,
-      ];
-
-      this.add
-        .text(leftX, topY + 114, rows.join('\n'), {
-          fontFamily: GAME.MONO,
-          fontSize: '15px',
-          color: '#d8e9ff',
-          lineSpacing: 8,
-        })
-        .setOrigin(0, 0)
-        .setDepth(DEPTH.overlay);
-
-      if (best) {
-        this.add
-          .text(
-            leftX,
-            cardY + cardH / 2 - 26,
-            `BEST  ${best.rank ? `RANK ${best.rank} · ` : ''}${best.score} pts · ${formatRunTime(best.bestTimeMs)}`,
-            {
-              fontFamily: GAME.MONO,
-              fontSize: '12px',
-              color: '#9fc2e6',
-            },
-          )
-          .setOrigin(0, 0.5)
-          .setDepth(DEPTH.overlay);
-      }
-
-      // Animated Rank Medallion
-      const badgeX = cardX + cardW / 2 - 130;
-      const badgeY = cardY - 4;
-
-      const ringOuter = this.add
-        .circle(badgeX, badgeY, 68, accentHex, 0.14)
-        .setStrokeStyle(3, accentHex, 0.95)
-        .setDepth(DEPTH.overlay);
-
-      const ringInner = this.add
-        .circle(badgeX, badgeY, 54, 0x091120, 0.96)
-        .setStrokeStyle(1.5, accentHex, 0.5)
-        .setDepth(DEPTH.overlay);
-
-      const emblemText = this.add
-        .text(badgeX, badgeY - 4, data.rank ?? '✓', {
-          fontFamily: GAME.FONT,
-          fontSize: '64px',
-          fontStyle: 'bold',
-          color: accentCss,
-        })
-        .setOrigin(0.5)
-        .setDepth(DEPTH.overlay + 1);
-
-      const emblemSub = this.add
-        .text(badgeX, badgeY + 86, 'DECRYPTION RANK', {
-          fontFamily: GAME.MONO,
-          fontSize: '11px',
-          fontStyle: 'bold',
-          color: '#b4cbe5',
-        })
-        .setOrigin(0.5)
-        .setDepth(DEPTH.overlay);
-
-      const medallion = this.add
-        .container(0, 0, [ringOuter, ringInner, emblemText, emblemSub])
-        .setDepth(DEPTH.overlay);
-      medallion.setAlpha(0);
-      emblemText.setScale(0.3);
-
-      this.tweens.add({ targets: medallion, alpha: 1, duration: 240 });
-      this.tweens.add({
-        targets: emblemText,
-        scale: 1,
-        duration: 420,
-        ease: 'Back.easeOut',
-      });
-
-      const burst = this.add.particles(badgeX, badgeY, TEX.particle, {
-        speed: { min: 50, max: 180 },
-        angle: { min: 0, max: 360 },
-        lifespan: 650,
-        scale: { start: 0.9, end: 0 },
-        alpha: { start: 1, end: 0 },
-        tint: accentHex,
-        emitting: false,
-      });
-      burst.setDepth(DEPTH.overlay + 2);
-      burst.explode(data.rank === 'S' ? 24 : 14);
-      this.time.delayedCall(900, () => burst.destroy());
-    } else {
-      // --- Dedicated Full-Screen Lose Cutscene: Tung Tung Tung Sahur Whacking Animation! ---
-      this.buildFullLoseCutscene(data);
-    }
-
-    // --- Bottom High-Contrast Action Buttons ---
-    const btnY = complete ? 434 : 466;
-    if (isAiVault) {
-      new Button(this, GAME.WIDTH / 2 - 224, btnY, '◆  FORGE NEW VAULT', {
-        width: 248,
-        height: 50,
-        variant: 'accent',
-        hotkey: 'G',
-        fontSize: '15px',
-        onClick: () => void this.forgeNextVault(),
-      });
-      new Button(this, GAME.WIDTH / 2 + 22, btnY, '★  LEADERBOARD', {
-        width: 204,
-        height: 50,
-        variant: 'secondary',
-        hotkey: 'L',
-        fontSize: '15px',
-        onClick: () => openLeaderboardModal(this.game),
-      });
-      new Button(this, GAME.WIDTH / 2 + 244, btnY, '◈  DASHBOARD', {
-        width: 196,
-        height: 50,
-        variant: 'primary',
-        hotkey: 'ESC',
-        fontSize: '15px',
-        onClick: () => this.toSelect(),
-      });
-    } else if (complete && next) {
-      new Button(this, GAME.WIDTH / 2 - 252, btnY, `▶  NEXT: ${next.name}`, {
-        width: 256,
-        height: 50,
-        variant: 'primary',
-        hotkey: 'ENTER',
-        fontSize: '15px',
-        onClick: () => this.startNext(next.id),
-      });
-      new Button(this, GAME.WIDTH / 2 - 26, btnY, '↻  RETRY', {
-        width: 158,
-        height: 50,
-        variant: 'secondary',
-        hotkey: 'R',
-        fontSize: '15px',
-        onClick: () => this.retry(),
-      });
-      new Button(this, GAME.WIDTH / 2 + 150, btnY, '★  RANKS', {
-        width: 158,
-        height: 50,
-        variant: 'accent',
-        hotkey: 'L',
-        fontSize: '15px',
-        onClick: () => openLeaderboardModal(this.game),
-      });
-      new Button(this, GAME.WIDTH / 2 + 324, btnY, '◈  HOME', {
-        width: 156,
-        height: 50,
-        variant: 'secondary',
-        hotkey: 'ESC',
-        fontSize: '15px',
-        onClick: () => this.toSelect(),
-      });
-    } else {
-      new Button(
-        this,
-        GAME.WIDTH / 2 - 224,
-        btnY,
-        complete ? '◈  DASHBOARD' : '↻  TRY AGAIN',
-        {
-          width: 218,
-          height: 50,
-          variant: 'primary',
-          hotkey: complete ? 'ENTER' : 'R',
-          fontSize: '15px',
-          onClick: () => (complete ? this.toSelect() : this.retry()),
-        },
-      );
-      new Button(this, GAME.WIDTH / 2, btnY, '★  LEADERBOARD', {
-        width: 204,
-        height: 50,
-        variant: 'accent',
-        hotkey: 'L',
-        fontSize: '15px',
-        onClick: () => openLeaderboardModal(this.game),
-      });
-      new Button(
-        this,
-        GAME.WIDTH / 2 + 224,
-        btnY,
-        complete ? '↻  RETRY' : '◈  DASHBOARD',
-        {
-          width: 218,
-          height: 50,
-          variant: 'secondary',
-          hotkey: complete ? 'R' : 'ESC',
-          fontSize: '15px',
-          onClick: () => (complete ? this.retry() : this.toSelect()),
-        },
-      );
-    }
-
-    this.add
-      .text(
-        GAME.WIDTH / 2,
-        GAME.HEIGHT - 22,
-        complete && next
-          ? 'ENTER  next sector    R  retry    L  leaderboard    ESC  dashboard'
-          : isAiVault
-            ? 'G  forge new vault    R  retry    L  leaderboard    ENTER / ESC  dashboard'
-            : 'ENTER / ESC  dashboard    R  retry    L  leaderboard',
-        { fontFamily: GAME.MONO, fontSize: '12px', color: '#b4cbe5' },
-      )
-      .setOrigin(0.5)
-      .setDepth(DEPTH.overlay);
-
-    this.input.keyboard?.on('keydown-ENTER', () => {
-      if (isModalOpen()) return;
-      if (complete && next) this.startNext(next.id);
-      else this.toSelect();
-    });
-    this.input.keyboard?.on('keydown-ESC', () => {
-      if (!isModalOpen()) this.toSelect();
-    });
-    this.input.keyboard?.on('keydown-R', () => {
-      if (!isModalOpen()) this.retry();
-    });
-    this.input.keyboard?.on('keydown-L', () => {
-      if (!isModalOpen()) openLeaderboardModal(this.game);
-    });
-    if (isAiVault) {
-      this.input.keyboard?.on('keydown-G', () => {
-        if (!isModalOpen()) void this.forgeNextVault();
-      });
+            fontSize: '12px',
+            color: UI.muted,
+          },
+        )
+        .setOrigin(1, 0);
     }
   }
 
-  /**
-   * Unframed FULL-SCREEN instant surprise Game Over jumpscare!
-   * The real Tung Tung Tung Sahur bursts right across the entire 960×540 canvas
-   * the millisecond you lose and repeatedly whacks your hero!
-   */
+  private move(delta: number): void {
+    if (isModalOpen()) return;
+    this.select((this.selected + delta + this.buttons.length) % this.buttons.length);
+    synth.play('ui');
+  }
+
+  private select(index: number): void {
+    this.selected = index;
+    this.buttons.forEach((button, position) => button.setSelected(position === index));
+  }
+
   private buildFullLoseCutscene(data: RunResult): void {
     const cx = GAME.WIDTH / 2;
     const floorY = 392;
@@ -444,9 +286,9 @@ export class ResultScene extends Phaser.Scene {
 
     // Floating top title (zero borders/boxes)
     const banner = this.add
-      .text(cx, 44, 'TUNG TUNG TUNG SAHUR!!', {
+      .text(cx, 44, 'Game Over', {
         fontFamily: GAME.FONT,
-        fontSize: '42px',
+        fontSize: '36px',
         fontStyle: 'bold',
         color: '#fde047',
         stroke: '#7f1d1d',
@@ -571,7 +413,11 @@ export class ResultScene extends Phaser.Scene {
           if (knockAway) this.cameras.main.flash(140, 255, 224, 120);
           explodeStars(hero.x + 18, heroY - 20, knockAway ? 32 : 16);
 
-          shout.setText(label).setPosition(hero.x + 28, 122).setScale(0.3).setAlpha(1);
+          shout
+            .setText(label)
+            .setPosition(hero.x + 28, 122)
+            .setScale(0.3)
+            .setAlpha(1);
           this.tweens.add({
             targets: shout,
             scale: knockAway ? 1.38 : 1.15,
@@ -656,13 +502,7 @@ export class ResultScene extends Phaser.Scene {
       });
     };
 
-    // Fires IMMEDIATELY at 0ms on scene enter!
     runSurpriseSequence(true);
-    this.time.addEvent({
-      delay: 3200,
-      loop: true,
-      callback: () => runSurpriseSequence(false),
-    });
   }
 
   private startNext(levelId: string): void {
@@ -671,6 +511,7 @@ export class ResultScene extends Phaser.Scene {
   }
 
   private retry(): void {
+    this.forgeSequence += 1;
     gameState.startRun(this.result.levelId);
     this.scene.start(SCENES.GAME, { levelId: this.result.levelId });
   }
@@ -678,16 +519,20 @@ export class ResultScene extends Phaser.Scene {
   private async forgeNextVault(): Promise<void> {
     if (this.forging) return;
     this.forging = true;
-    const res = await generateVaultLevel();
-    if (!this.sys.isActive()) return;
-    this.forging = false;
-    gameState.startRun(res.level.id);
-    this.scene.start(SCENES.GAME, { levelId: res.level.id });
+    this.forgeButton?.setEnabled(false);
+    this.leaderboardButton?.setEnabled(false);
+    this.forgeButton?.setLabel('Generating…');
+    const sequence = ++this.forgeSequence;
+    const isCurrent = () => this.sys.isActive() && this.forgeSequence === sequence;
+    const result = await generateVaultLevel({ shouldApply: isCurrent });
+    if (!isCurrent()) return;
+    gameState.startRun(result.level.id);
+    this.scene.start(SCENES.GAME, { levelId: result.level.id });
   }
 
   private toSelect(): void {
-    bus.emit('toast', { text: '' });
+    this.forgeSequence += 1;
     gameState.reset();
-    this.scene.start(SCENES.LEVEL_SELECT);
+    this.scene.start(SCENES.LEVEL_SELECT, { levelId: this.result.levelId });
   }
 }

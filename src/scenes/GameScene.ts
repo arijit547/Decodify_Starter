@@ -1,23 +1,24 @@
 import Phaser from 'phaser';
 import { enhanceNpcDialogue } from '@/ai/oracle';
-import { DEPTH, GAME, SCENES } from '@/config/game';
+import { BOSS_PLAYER_MAX_HP, DEPTH, GAME, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { bus } from '@/core/EventBus';
 import { synth } from '@/core/synth';
 import { TEX } from '@/core/textures';
-import { createPlayer } from '@/content/player';
+import { createPlayer, type PacketHero } from '@/content/player';
 import type { CheckpointNode } from '@/entities/CheckpointNode';
 import type { CipherShard } from '@/entities/CipherShard';
 import type { Coin } from '@/entities/Coin';
+import { CyberBoss } from '@/entities/CyberBoss';
 import { DevilTrap } from '@/entities/DevilTrap';
 import type { Enemy } from '@/entities/Enemy';
 import { GlitchSentinel } from '@/entities/enemies/GlitchSentinel';
+import { Firebird } from '@/entities/Firebird';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
 import type { Npc } from '@/entities/Npc';
 import type { PhaseBlock } from '@/entities/PhaseBlock';
-import type { Player } from '@/entities/Player';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel, WORLDS } from '@/levels/worlds';
 import { planDevilTraps, type DevilRunPlan } from '@/systems/DevilTrapDirector';
@@ -41,6 +42,8 @@ export interface WorldGroups {
   hazards: Phaser.Physics.Arcade.StaticGroup;
   lasers: Phaser.Physics.Arcade.StaticGroup;
   devilTraps: Phaser.Physics.Arcade.Group;
+  trapFireballs: Phaser.Physics.Arcade.Group;
+  bossProjectiles: Phaser.Physics.Arcade.Group;
   platforms: Phaser.Physics.Arcade.Group;
   phaseBlocks: Phaser.Physics.Arcade.StaticGroup;
 }
@@ -60,12 +63,14 @@ interface GameSceneData {
 export class GameScene extends Phaser.Scene {
   groups!: WorldGroups;
   level!: LevelManager;
-  player!: Player;
+  player!: PacketHero;
+  boss?: CyberBoss;
   levelDef!: LevelDef;
   phase = new PhaseController();
 
   private finished = false;
   private dying = false;
+  private bossPlayerHp = BOSS_PLAYER_MAX_HP;
   private tuning?: TuningPanel;
   private dropThroughUntil = 0;
   private hitstopUntil = 0;
@@ -91,6 +96,8 @@ export class GameScene extends Phaser.Scene {
     this.levelDef = def;
     this.finished = false;
     this.dying = false;
+    this.bossPlayerHp = BOSS_PLAYER_MAX_HP;
+    this.boss = undefined;
     this.dropThroughUntil = 0;
     this.hitstopUntil = 0;
     this.trollGoalTriggered = false;
@@ -103,7 +110,11 @@ export class GameScene extends Phaser.Scene {
     } else {
       gameState.startLevel(def.id, totalShards);
     }
-    input.clearTransient();
+    input.setGameplayActive(true);
+    const pauseInputs = () => input.setGameplayActive(false);
+    const resumeInputs = () => input.setGameplayActive(true);
+    this.events.on('pause', pauseInputs);
+    this.events.on('resume', resumeInputs);
 
     this.physics.world.gravity.y = TUNING.gravity;
 
@@ -120,6 +131,8 @@ export class GameScene extends Phaser.Scene {
       hazards: this.physics.add.staticGroup(),
       lasers: this.physics.add.staticGroup(),
       devilTraps: this.physics.add.group({ allowGravity: false }),
+      trapFireballs: this.physics.add.group({ allowGravity: false }),
+      bossProjectiles: this.physics.add.group({ allowGravity: false }),
       platforms: this.physics.add.group({ allowGravity: false }),
       phaseBlocks: this.physics.add.staticGroup(),
     };
@@ -127,7 +140,13 @@ export class GameScene extends Phaser.Scene {
     // Level Devil Mode: plan randomized physical traps FIRST so `pit` traps can carve real splittable ground slabs!
     const runSeed = Math.floor(1000 + Math.random() * 8999);
     const chaos = profileManager.settings.trapChaos;
-    this.devilPlan = planDevilTraps(def, runSeed, chaos);
+    const goalSpec = def.objects?.find((object) => object.type === 'goal');
+    const isMainLevel = WORLDS.some((world) => world.levels.includes(def));
+    // Boot Sequence's last solid wall sits five tiles left of the exit.
+    const arena = isMainLevel && goalSpec
+      ? { left: goalSpec.x - (def.id === '1-1' ? 4 : 8), right: goalSpec.x + 1 }
+      : undefined;
+    this.devilPlan = planDevilTraps(def, runSeed, chaos, arena);
 
     const pitTileKeys = new Set<string>();
     for (const trap of this.devilPlan.traps) {
@@ -143,6 +162,10 @@ export class GameScene extends Phaser.Scene {
 
     for (const trap of this.devilPlan.traps) {
       const worldPos = this.level.tileToWorld(trap.tx, trap.ty);
+      if (trap.kind === 'firebird') {
+        new Firebird(this, worldPos.x, worldPos.y);
+        continue;
+      }
       new DevilTrap(this, worldPos.x, worldPos.y, {
         kind: trap.kind,
         tx: trap.tx,
@@ -161,6 +184,27 @@ export class GameScene extends Phaser.Scene {
     const spawn = this.level.tileToWorld(spawnTile.x, spawnTile.y);
     this.player = createPlayer(this, spawn.x, spawn.y - 8);
     this.jumpArc = this.add.graphics().setDepth(DEPTH.player - 2);
+
+    const goal = this.level.goal;
+    if (arena && goal) {
+      const tileSize = this.level.tileSize;
+      const arenaMinX = (arena.left + 0.5) * tileSize;
+      const arenaMaxX = (arena.right + 0.5) * tileSize;
+      goal.setVisible(false);
+      goal.body.enable = false;
+      this.boss = new CyberBoss(this, goal.x - 2 * tileSize, goal.y - 30, def.id, arenaMinX, arenaMaxX, () => {
+        this.groups.bossProjectiles.clear(true, true);
+        goal.setVisible(true);
+        goal.body.updateFromGameObject();
+        goal.body.enable = true;
+        gameState.addScore(250);
+        this.burst(goal.x, goal.y - 48, 0x22d3ee, 22);
+        synth.play('checkpoint');
+        bus.emit('toast', {
+          text: 'BOSS DEFEATED (+250)! Reach the final checkpoint.',
+        });
+      });
+    }
 
     this.setupCamera();
     this.setupCollisions();
@@ -218,6 +262,10 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.events.once('shutdown', () => {
+      this.events.off('pause', pauseInputs);
+      this.events.off('resume', resumeInputs);
+      input.setGameplayActive(false);
+      synth.stopMusic();
       this.unsubscribers.forEach((off) => off());
       this.unsubscribers = [];
       this.scene.stop(SCENES.HUD);
@@ -258,9 +306,34 @@ export class GameScene extends Phaser.Scene {
     this.player.update(time, delta);
     this.carryRiders();
     this.checkTrollGoalDodge();
+    this.checkBossArenaTrigger();
+    this.updateAdaptiveMusic();
     this.drawJumpTrajectory();
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
+  }
+
+  private checkBossArenaTrigger(): void {
+    const boss = this.boss;
+    const goal = this.level.goal;
+    if (!boss || boss.engaged || boss.defeated || !goal) return;
+    if (this.player.body.right < boss.arenaMinX || this.player.body.bottom < goal.y - 120) return;
+
+    boss.engage();
+    bus.emit('toast', {
+      text: `${boss.profile.name} · Jump on the boss's head to deal damage.`,
+    });
+  }
+
+  private updateAdaptiveMusic(): void {
+    const speedRatio = Math.min(1, Math.abs(this.player.body.velocity.x) / TUNING.maxRun);
+    const airborne = !this.player.body.blocked.down ? 0.22 : 0;
+    const actionBoost = (this.player.isDashing ? 0.28 : 0) + (this.player.isAttacking ? 0.22 : 0);
+    const bossActive = Boolean(this.boss && this.boss.engaged && !this.boss.defeated);
+    const target = bossActive
+      ? 1.0
+      : Math.min(0.95, 0.08 + speedRatio * 0.56 + airborne + actionBoost);
+    synth.setMusicIntensity(target, bossActive);
   }
 
   /**
@@ -354,12 +427,44 @@ export class GameScene extends Phaser.Scene {
       this.handleDevilTrap(object as DevilTrap);
     });
 
+    this.physics.add.overlap(this.player, this.groups.trapFireballs, (_p, object) => {
+      const fireball = object as Phaser.Physics.Arcade.Image;
+      if (!fireball.active) return;
+      const fromX = fireball.x;
+      fireball.destroy();
+      this.damagePlayerFromTrap(fromX);
+    });
+    this.physics.add.overlap(this.groups.trapFireballs, this.level.solids, (fireball) => {
+      fireball.destroy();
+    });
+
     this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
       this.handleSpring(object as Spring);
     });
 
     this.physics.add.overlap(this.player, this.groups.npcs, (_p, object) => {
       (object as Npc).talk(this.time.now);
+    });
+
+    if (this.boss) {
+      this.physics.add.collider(this.boss, this.level.solids);
+      this.physics.add.collider(this.boss, this.level.oneways);
+      this.physics.add.collider(this.boss, this.groups.phaseBlocks);
+
+      this.physics.add.overlap(this.player, this.boss, () => {
+        this.handleBossContact();
+      });
+    }
+
+    this.physics.add.overlap(this.player, this.groups.bossProjectiles, (_p, object) => {
+      const proj = object as Phaser.Physics.Arcade.Image;
+      if (!proj.active) return;
+      const fromX = proj.x;
+      proj.destroy();
+      this.damagePlayerFromBoss(fromX, 10);
+    });
+    this.physics.add.overlap(this.groups.bossProjectiles, this.level.solids, (projectile) => {
+      projectile.destroy();
     });
 
     if (this.level.goal) {
@@ -370,8 +475,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   private bindKeys(): void {
-    this.input.keyboard?.on('keydown-ESC', () => this.pauseGame());
-    this.input.keyboard?.on('keydown-P', () => this.pauseGame());
+    this.input.keyboard?.on('keydown-ESC', (event: KeyboardEvent) => {
+      if (!event.repeat) this.pauseGame();
+    });
+    this.input.keyboard?.on('keydown-P', (event: KeyboardEvent) => {
+      if (!event.repeat) this.pauseGame();
+    });
     this.input.keyboard?.on('keydown-R', () => {
       if (!this.finished) {
         gameState.resetLevelAttempt();
@@ -430,8 +539,11 @@ export class GameScene extends Phaser.Scene {
       }
       return;
     }
-    if (!trap.isLethal) return;
-    if (!this.player.hurt(trap.x, this.time.now)) return;
+    if (trap.isLethal) this.damagePlayerFromTrap(trap.x);
+  }
+
+  private damagePlayerFromTrap(fromX: number): void {
+    if (this.dying || this.finished || !this.player.hurt(fromX, this.time.now)) return;
     synth.play('hurt');
     this.burst(this.player.x, this.player.y, 0xff3b6b, 10);
     this.shakeCamera(110, 0.006);
@@ -477,6 +589,87 @@ export class GameScene extends Phaser.Scene {
     this.burst(spring.x, spring.y - 8, 0xff8ba5, 6);
   }
 
+  private handleBossContact(): void {
+    if (!this.boss?.engaged || this.boss.defeated || this.dying || this.finished) return;
+    const player = this.player;
+    const stomping = player.body.velocity.y > 40 && player.body.bottom <= this.boss.body.top + 22;
+
+    if (stomping) {
+      if (this.boss.takeStompDamage(this.time.now)) {
+        player.bounce();
+        synth.play('stomp');
+        this.triggerHitstop(45);
+      }
+      return;
+    }
+
+    this.damagePlayerFromBoss(this.boss.x, 8);
+  }
+
+  damagePlayerFromBoss(fromX: number, damage: number): void {
+    if (this.dying || this.finished) return;
+    if (!this.player.hurt(fromX, this.time.now)) return;
+    this.bossPlayerHp = Math.max(0, this.bossPlayerHp - damage);
+    bus.emit('boss:player-hp', { hp: this.bossPlayerHp });
+    if (this.bossPlayerHp === 0) {
+      this.killPlayer();
+      return;
+    }
+    synth.play('hurt');
+    this.burst(this.player.x, this.player.y, 0xff3b6b, 10);
+    this.shakeCamera(110, 0.006);
+  }
+
+  /** Resolves player punches and kicks against regular enemies. */
+  onPlayerMeleeAttack(
+    kind: 'punch' | 'kick',
+    hitRect: { x: number; y: number; width: number; height: number },
+    direction: number,
+  ): void {
+    synth.play(kind);
+
+    // Draw crisp comic cyber strike arc right in front of the player
+    const cx = hitRect.x + hitRect.width / 2;
+    const cy = hitRect.y + hitRect.height / 2;
+    const facingRight = direction > 0;
+    const arc = this.add.graphics().setDepth(DEPTH.effects + 2);
+    const color = kind === 'kick' ? 0xfde047 : 0x22d3ee;
+    const r = kind === 'kick' ? 28 : 20;
+    const startA = facingRight ? -Math.PI * 0.45 : Math.PI * 0.55;
+    const endA = facingRight ? Math.PI * 0.45 : Math.PI * 1.45;
+    arc.lineStyle(kind === 'kick' ? 5 : 4, color, 0.92);
+    arc.beginPath();
+    arc.arc(cx - (facingRight ? 10 : -10), cy, r, startA, endA);
+    arc.strokePath();
+    arc.lineStyle(2, 0xffffff, 1);
+    arc.beginPath();
+    arc.arc(cx - (facingRight ? 10 : -10), cy, r - 4, startA, endA);
+    arc.strokePath();
+    this.tweens.add({
+      targets: arc,
+      alpha: 0,
+      duration: 140,
+      onComplete: () => arc.destroy(),
+    });
+
+    const overlaps = (body: Phaser.Physics.Arcade.Body) =>
+      body.right > hitRect.x &&
+      body.left < hitRect.x + hitRect.width &&
+      body.bottom > hitRect.y &&
+      body.top < hitRect.y + hitRect.height;
+
+    for (const child of this.groups.enemies.getChildren()) {
+      const enemy = child as Enemy;
+      if (!enemy.alive || !enemy.body) continue;
+      if (overlaps(enemy.body)) {
+        enemy.kill();
+        gameState.addScore(enemy.points);
+        synth.play('stomp');
+        this.burst(enemy.x, enemy.y, color, 10);
+      }
+    }
+  }
+
   /* ------------------------------------------------------------- state */
 
   private killPlayer(): void {
@@ -511,7 +704,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private completeLevel(): void {
-    if (this.finished || this.dying) return;
+    if (this.finished || this.dying || (this.boss && !this.boss.defeated)) return;
     this.finished = true;
 
     this.player.body.setVelocity(0, 0);
@@ -603,8 +796,8 @@ export class GameScene extends Phaser.Scene {
     this.scene.start(SCENES.RESULT, result);
   }
 
-  private pauseGame(): void {
-    if (this.finished || this.dying) return;
+  pauseGame(): void {
+    if (this.finished || this.dying || !this.sys.isActive()) return;
     this.scene.pause();
     this.scene.launch(SCENES.PAUSE, { levelId: this.levelDef.id });
   }

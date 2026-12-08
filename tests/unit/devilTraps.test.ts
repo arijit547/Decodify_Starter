@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { buildProceduralFallbackLevel } from '@/ai/proceduralFallback';
 import { WORLDS } from '@/levels/worlds';
-import { planDevilTraps } from '@/systems/DevilTrapDirector';
+import { GAME } from '@/config/game';
+import { FIREBIRD_RANGE, planDevilTraps } from '@/systems/DevilTrapDirector';
 
 describe('DevilTrapDirector — fully randomized, fair Level Devil trap planner', () => {
   it('produces distinct randomized trap layouts across different seeds', () => {
@@ -58,7 +59,7 @@ describe('DevilTrapDirector — fully randomized, fair Level Devil trap planner'
     expect(shifts.some((dx) => dx !== 0)).toBe(true);
   });
 
-  it('spawns new physical traps (pit, saw, launch, fakedoor) and scales trap density with TrapChaos', () => {
+  it('spawns physical traps (pit, firebird, launch, fakedoor) and scales trap density with TrapChaos', () => {
     const level22 = WORLDS[1].levels[1];
     const seenKinds = new Set<string>();
     for (let s = 100; s < 160; s++) {
@@ -66,7 +67,7 @@ describe('DevilTrapDirector — fully randomized, fair Level Devil trap planner'
       plan.traps.forEach((t) => seenKinds.add(t.kind));
     }
     expect(seenKinds.has('pit')).toBe(true);
-    expect(seenKinds.has('saw')).toBe(true);
+    expect(seenKinds.has('firebird')).toBe(true);
     expect(seenKinds.has('launch')).toBe(true);
     expect(seenKinds.has('fakedoor')).toBe(true);
     expect(seenKinds.has('shift')).toBe(false);
@@ -78,5 +79,26 @@ describe('DevilTrapDirector — fully randomized, fair Level Devil trap planner'
     const normal = planDevilTraps(level22, 4242, 'normal');
     const insane = planDevilTraps(level22, 4242, 'insane');
     expect(insane.traps.length).toBeGreaterThan(normal.traps.length);
+  });
+
+  it('places a firebird at seeded positions outside the boss arena', () => {
+    for (const level of WORLDS.flatMap((world) => world.levels)) {
+      const goal = level.objects!.find((object) => object.type === 'goal')!;
+      const arena = { left: goal.x - (level.id === '1-1' ? 4 : 8), right: goal.x + 1 };
+      const tileSize = level.tileSize ?? GAME.TILE_SIZE;
+      const positions = new Set<number>();
+
+      for (let seed = 1000; seed < 1020; seed++) {
+        const birds = planDevilTraps(level, seed, 'devil', arena).traps.filter(
+          (trap) => trap.kind === 'firebird',
+        );
+        expect(birds, level.id).toHaveLength(1);
+        const [{ tx }] = birds;
+        expect(tx + FIREBIRD_RANGE / tileSize < arena.left || tx - FIREBIRD_RANGE / tileSize > arena.right).toBe(true);
+        positions.add(tx);
+      }
+
+      expect(positions.size, level.id).toBeGreaterThan(1);
+    }
   });
 });

@@ -44,10 +44,10 @@ export function openLeaderboardModal(game?: Phaser.Game, onProfileSaved?: () => 
     modal.innerHTML = `
       <div class="dcd-header">
         <div>
-          <h2 class="dcd-title">DECODIFY // LEADERBOARD</h2>
-          <p class="dcd-subtitle">Global Sector Runners · Clear stages to climb the live standings</p>
+          <h2 class="dcd-title">Leaderboard</h2>
+          <p class="dcd-subtitle">Records saved in this browser</p>
         </div>
-        <button type="button" class="dcd-btn dcd-btn-ghost" data-close>CLOSE [ESC]</button>
+        <button type="button" class="dcd-btn dcd-btn-ghost" data-close>Close</button>
       </div>
 
       <div class="dcd-pill-row" style="margin-bottom:14px; justify-content:space-between;">
@@ -56,18 +56,18 @@ export function openLeaderboardModal(game?: Phaser.Game, onProfileSaved?: () => 
           <button type="button" class="dcd-pill" data-sort="shards">MOST SHARDS</button>
           <button type="button" class="dcd-pill" data-sort="deaths">FEWEST DEATHS</button>
         </div>
-        <button type="button" id="dcd-open-profile" class="dcd-btn dcd-btn-accent">EDIT NAME &amp; AVATAR</button>
+        <button type="button" id="dcd-open-profile" class="dcd-btn dcd-btn-accent">Edit Player</button>
       </div>
 
       <div id="dcd-lb-body"></div>
 
       <div class="dcd-footer" style="justify-content:space-between; align-items:center;">
         <span style="font-size:11px; color:#94b8db; font-family:ui-monospace,monospace;">
-          Your score &amp; pixel avatar sync automatically after every sector clear.
+          Your record updates after each level clear.
         </span>
         <div style="display:flex; gap:10px;">
-          <button type="button" id="dcd-reset-lb" class="dcd-btn dcd-btn-danger">CLEAR MY ENTRY</button>
-          <button type="button" class="dcd-btn dcd-btn-primary" data-close>DONE</button>
+          <button type="button" id="dcd-reset-lb" class="dcd-btn dcd-btn-danger">Clear My Entry</button>
+          <button type="button" class="dcd-btn dcd-btn-primary" data-close>Done</button>
         </div>
       </div>
     `;
@@ -140,7 +140,7 @@ export function openLeaderboardModal(game?: Phaser.Game, onProfileSaved?: () => 
 
     openProfileBtn.addEventListener('click', () => {
       close();
-      openProfileModal(game, onProfileSaved);
+      openProfileModal(game, onProfileSaved, 'profile');
     });
 
     resetBtn.addEventListener('click', () => {

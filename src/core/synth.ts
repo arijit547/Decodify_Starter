@@ -17,7 +17,14 @@ export type SfxName =
   | 'crumble'
   | 'troll'
   | 'tungtung'
-  | 'bonk';
+  | 'bonk'
+  | 'punch'
+  | 'kick'
+  | 'katana'
+  | 'laser'
+  | 'shoot'
+  | 'bossHit'
+  | 'bossDefeat';
 
 const MUTE_KEY = 'decodify.muted.v1';
 
@@ -31,24 +38,36 @@ function detectStorage(): StorageLike | null {
 }
 
 /**
- * Zero-dependency Web Audio API procedural sound & synthwave pulse engine.
+ * Zero-dependency Web Audio API procedural sound & **Adaptive Dynamic Music** engine.
  *
- * - Zero external audio files (cannot 404, zero licensing risk, 0 KB assets).
- * - Unlocks safely on first user gesture and never throws in headless Node/CI (`EC-09`).
- * - Persists mute toggle (`M`) in `decodify.muted.v1`.
+ * - Tempo and instrumental layers respond smoothly in real time to player movement speed,
+ *   jumping/dashing, and Boss Battle intensity:
+ *     - Idle (`intensity ~0.0`): slow chill ambient pulse (`340ms` step)
+ *     - Running/Platforming (`0.3..0.65`): mid-tempo bass + synth arpeggio (`220..170ms`)
+ *     - High-speed action / Boss (`0.75..1.0`): intense driving cyberpunk lead + drums (`145..120ms`)
  */
 export class SoundSynth {
   private ctx: AudioContext | null = null;
   private isMuted = false;
   private musicAllowed = true;
-  private musicTimer: ReturnType<typeof setInterval> | null = null;
+  private adaptiveEnabled = true;
+  private musicRequested = false;
+  private musicActive = false;
+  private musicTimeout: ReturnType<typeof setTimeout> | null = null;
   private step = 0;
+  private intensity = 0.15;
+  private bossMode = false;
 
   constructor(private readonly storage: StorageLike | null = detectStorage()) {
+    this.loadMutePreference(false);
+  }
+
+  loadMutePreference(fallback: boolean): void {
     try {
-      this.isMuted = this.storage?.getItem(MUTE_KEY) === '1';
+      const saved = this.storage?.getItem(MUTE_KEY);
+      this.isMuted = saved === '1' || (saved == null && fallback);
     } catch {
-      this.isMuted = false;
+      this.isMuted = fallback;
     }
   }
 
@@ -60,6 +79,10 @@ export class SoundSynth {
     return this.musicAllowed;
   }
 
+  get currentIntensity(): number {
+    return this.intensity;
+  }
+
   setMuted(muted: boolean): void {
     this.isMuted = muted;
     try {
@@ -67,33 +90,35 @@ export class SoundSynth {
     } catch {
       // Ignore private browsing quota errors (`EC-10`).
     }
-    if (this.isMuted) {
-      this.stopMusic();
-    } else {
-      this.unlock();
-    }
+    if (!this.isMuted) this.unlock();
+    this.syncMusic();
   }
 
   setMusicEnabled(enabled: boolean): void {
     this.musicAllowed = enabled;
-    if (!enabled) {
-      this.stopMusic();
-    }
+    this.syncMusic();
+  }
+
+  setAdaptiveMusic(adaptive: boolean): void {
+    this.adaptiveEnabled = adaptive;
+  }
+
+  /**
+   * Smoothly updates dynamic music intensity (`0..1`) from player velocity,
+   * airborne/combat actions, and active boss fights.
+   */
+  setMusicIntensity(targetIntensity: number, bossActive = false): void {
+    const clamped = Math.max(0, Math.min(1, targetIntensity));
+    this.bossMode = bossActive;
+    const effective = this.adaptiveEnabled ? clamped : 0.35;
+    // Smooth interpolation so tempo glides organically rather than snapping
+    const rate = effective > this.intensity ? 0.14 : 0.05;
+    this.intensity += (effective - this.intensity) * rate;
   }
 
   toggleMute(): boolean {
-    this.isMuted = !this.isMuted;
-    try {
-      this.storage?.setItem(MUTE_KEY, this.isMuted ? '1' : '0');
-    } catch {
-      // Ignore private browsing quota errors (`EC-10`).
-    }
-    if (this.isMuted) {
-      this.stopMusic();
-    } else {
-      this.unlock();
-      this.play('ui');
-    }
+    this.setMuted(!this.isMuted);
+    if (!this.isMuted) this.play('ui');
     return this.isMuted;
   }
 
@@ -169,39 +194,127 @@ export class SoundSynth {
         this.tone(ctx, 'triangle', 560, 280, now + 0.11, 0.14, 0.1);
         break;
       case 'tungtung':
-        // Rhythmic hollow wooden log drum knocks: TUNG! TUNG! TUNG!
         this.tone(ctx, 'triangle', 340, 190, now, 0.08, 0.13);
         this.tone(ctx, 'triangle', 340, 190, now + 0.12, 0.08, 0.13);
         this.tone(ctx, 'triangle', 390, 210, now + 0.24, 0.09, 0.14);
         break;
       case 'bonk':
-        // Comical hollow wooden baseball-bat BONK!
         this.tone(ctx, 'sine', 620, 180, now, 0.11, 0.16);
         this.tone(ctx, 'triangle', 920, 320, now, 0.07, 0.12);
         this.tone(ctx, 'square', 220, 95, now + 0.04, 0.14, 0.09);
+        break;
+      case 'punch':
+        this.tone(ctx, 'square', 260, 90, now, 0.07, 0.11);
+        this.tone(ctx, 'triangle', 480, 160, now, 0.05, 0.08);
+        break;
+      case 'kick':
+        this.tone(ctx, 'sawtooth', 190, 62, now, 0.11, 0.13);
+        this.tone(ctx, 'square', 360, 120, now + 0.02, 0.09, 0.09);
+        break;
+      case 'katana':
+        this.tone(ctx, 'sawtooth', 1180, 260, now, 0.14, 0.1);
+        this.tone(ctx, 'sine', 1680, 520, now + 0.02, 0.11, 0.07);
+        break;
+      case 'laser':
+        this.tone(ctx, 'sawtooth', 880, 210, now, 0.24, 0.11);
+        this.tone(ctx, 'square', 440, 110, now, 0.24, 0.07);
+        break;
+      case 'shoot':
+        this.tone(ctx, 'square', 720, 260, now, 0.08, 0.09);
+        break;
+      case 'bossHit':
+        this.tone(ctx, 'sawtooth', 320, 110, now, 0.09, 0.13);
+        this.tone(ctx, 'triangle', 680, 420, now + 0.02, 0.07, 0.09);
+        break;
+      case 'bossDefeat':
+        this.tone(ctx, 'sawtooth', 420, 90, now, 0.22, 0.13);
+        this.tone(ctx, 'triangle', 523, 784, now + 0.15, 0.16, 0.11);
+        this.tone(ctx, 'sine', 784, 1318, now + 0.3, 0.32, 0.12);
         break;
     }
   }
 
   startMusic(): void {
-    if (this.isMuted || !this.musicAllowed || this.musicTimer !== null) return;
-    if (typeof window === 'undefined') return;
-    const bassNotes = [110, 110, 146.83, 130.81, 110, 110, 164.81, 146.83];
-
-    this.musicTimer = setInterval(() => {
-      if (this.isMuted || !this.musicAllowed) return;
-      const ctx = this.ensureContext();
-      if (!ctx || ctx.state !== 'running') return;
-      const freq = bassNotes[this.step % bassNotes.length] ?? 110;
-      this.step += 1;
-      this.tone(ctx, 'triangle', freq, freq * 0.99, ctx.currentTime, 0.18, 0.032);
-    }, 260);
+    this.musicRequested = true;
+    this.syncMusic();
   }
 
   stopMusic(): void {
-    if (this.musicTimer !== null) {
-      clearInterval(this.musicTimer);
-      this.musicTimer = null;
+    this.musicRequested = false;
+    this.syncMusic();
+  }
+
+  private syncMusic(): void {
+    const shouldPlay = this.musicRequested && this.musicAllowed && !this.isMuted && typeof window !== 'undefined';
+    if (this.musicActive === shouldPlay) return;
+    this.musicActive = shouldPlay;
+    if (shouldPlay) {
+      this.scheduleNextBeat();
+      return;
+    }
+    if (this.musicTimeout !== null) {
+      clearTimeout(this.musicTimeout);
+      this.musicTimeout = null;
+    }
+  }
+
+  private scheduleNextBeat(): void {
+    if (!this.musicActive) return;
+
+    // Tempo scales smoothly from 340ms (idle chill) down to 120ms (intense action / boss!)
+    const level = this.bossMode ? Math.max(0.85, this.intensity) : this.intensity;
+    const stepMs = Math.round(340 - level * 215);
+
+    this.musicTimeout = setTimeout(() => {
+      if (!this.musicActive) return;
+      this.playMusicStep(level);
+      this.scheduleNextBeat();
+    }, stepMs);
+  }
+
+  private playMusicStep(level: number): void {
+    if (this.isMuted || !this.musicAllowed) return;
+    const ctx = this.ensureContext();
+    if (!ctx || ctx.state !== 'running') return;
+
+    const now = ctx.currentTime;
+    const idx = this.step;
+    this.step += 1;
+
+    const normalBass = [110, 110, 146.83, 130.81, 110, 110, 164.81, 146.83];
+    const bossBass = [98, 98, 116.54, 110, 98, 130.81, 146.83, 116.54];
+    const arpNotes = [220, 261.63, 329.63, 392, 329.63, 293.66, 261.63, 329.63];
+    const bossLead = [440, 0, 523.25, 493.88, 440, 0, 587.33, 523.25];
+
+    // Layer 1 (always): Base synth bass — warm triangle when slow, sharper sawtooth when intense
+    const bassFreq = (this.bossMode ? bossBass : normalBass)[idx % 8] ?? 110;
+    const bassWave: OscillatorType = level > 0.65 ? 'sawtooth' : 'triangle';
+    const bassVol = 0.022 + level * 0.02;
+    this.tone(ctx, bassWave, bassFreq, bassFreq * 0.99, now, 0.16, bassVol);
+
+    // Layer 2 (moving, level >= 0.28): Cyber arpeggio shimmer
+    if (level >= 0.28 && idx % 2 === 0) {
+      const arp = arpNotes[idx % arpNotes.length] ?? 261.63;
+      this.tone(ctx, 'triangle', arp, arp * 1.005, now, 0.1, 0.015 + level * 0.015);
+    }
+
+    // Layer 3 (fast movement / jumping, level >= 0.55): Kick & synth pulse snare
+    if (level >= 0.55) {
+      if (idx % 4 === 0) {
+        // Electronic kick punch
+        this.tone(ctx, 'sine', 135, 42, now, 0.09, 0.055);
+      } else if (idx % 4 === 2) {
+        // Crisp retro synth hi-hat/snare tick
+        this.tone(ctx, 'square', 920, 380, now, 0.035, 0.022);
+      }
+    }
+
+    // Layer 4 (intense sprint / Boss Battle, level >= 0.78): Driving lead melody
+    if (level >= 0.78) {
+      const lead = bossLead[idx % bossLead.length] ?? 0;
+      if (lead > 0) {
+        this.tone(ctx, 'square', lead, lead * 0.995, now, 0.11, 0.026);
+      }
     }
   }
 

@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 
-const STYLE_ID = 'decodify-oled-modal-styles';
+const STYLE_ID = 'decodify-dialog-styles';
 let activeOverlay: HTMLDivElement | null = null;
 let activeCleanup: (() => void) | null = null;
 
@@ -17,23 +17,25 @@ function ensureStyles(): void {
       align-items: center;
       justify-content: center;
       padding: 16px;
-      background: rgba(4, 9, 20, 0.84);
-      backdrop-filter: blur(6px);
+      background: rgba(6, 10, 22, 0.78);
+      backdrop-filter: blur(8px);
       font-family: "Trebuchet MS", system-ui, -apple-system, sans-serif;
       color: #f1f5f9;
       box-sizing: border-box;
     }
     .dcd-modal {
       width: min(760px, 96vw);
-      max-height: 92vh;
+      max-height: 92dvh;
       overflow-y: auto;
-      background: #0a1426;
-      border: 2px solid #22d3ee;
-      border-radius: 12px;
-      box-shadow: 0 0 0 1px rgba(165, 243, 252, 0.25), 0 24px 60px rgba(0, 0, 0, 0.72);
+      overscroll-behavior: contain;
+      background: #111b2d;
+      border: 1px solid #405878;
+      border-radius: 16px;
+      box-shadow: 0 22px 75px rgba(0, 0, 0, 0.68);
       padding: 20px 24px;
       box-sizing: border-box;
     }
+    .dcd-modal:focus { outline: none; }
     .dcd-header {
       display: flex;
       align-items: center;
@@ -41,15 +43,13 @@ function ensureStyles(): void {
       gap: 12px;
       padding-bottom: 12px;
       margin-bottom: 16px;
-      border-bottom: 1px solid rgba(56, 189, 248, 0.35);
+      border-bottom: 1px solid #354b64;
     }
     .dcd-title {
       margin: 0;
-      font-size: 20px;
+      font-size: 25px;
       font-weight: 800;
-      letter-spacing: 0.06em;
-      color: #67e8f9;
-      text-transform: uppercase;
+      color: #edf5ff;
     }
     .dcd-subtitle {
       margin: 2px 0 0;
@@ -59,49 +59,52 @@ function ensureStyles(): void {
     }
     .dcd-btn {
       cursor: pointer;
-      border-radius: 8px;
+      border-radius: 7px;
       font-weight: 800;
       font-size: 13px;
-      letter-spacing: 0.04em;
       padding: 9px 15px;
-      border: 2px solid transparent;
+      border: 1px solid transparent;
       transition: background 140ms ease, border-color 140ms ease, transform 80ms ease;
       font-family: inherit;
     }
     .dcd-btn:active { transform: translateY(1px); }
+    .dcd-modal button:focus-visible {
+      outline: 2px solid #a0ffeb;
+      outline-offset: 3px;
+    }
     .dcd-btn-primary {
-      background: #06b6d4;
-      border-color: #a5f3fc;
+      background: #67ebd5;
+      border-color: #b5ffee;
       color: #04121f;
     }
-    .dcd-btn-primary:hover { background: #22d3ee; border-color: #ffffff; }
+    .dcd-btn-primary:hover { background: #a0ffeb; }
     .dcd-btn-secondary {
-      background: #1d4ed8;
-      border-color: #93c5fd;
+      background: #243853;
+      border-color: #537191;
       color: #ffffff;
     }
-    .dcd-btn-secondary:hover { background: #2563eb; border-color: #ffffff; }
+    .dcd-btn-secondary:hover { background: #314b69; }
     .dcd-btn-accent {
-      background: #7c3aed;
-      border-color: #e9d5ff;
+      background: #2b2441;
+      border-color: #866bac;
       color: #ffffff;
     }
-    .dcd-btn-accent:hover { background: #9333ea; border-color: #ffffff; }
+    .dcd-btn-accent:hover { background: #41345f; }
     .dcd-btn-danger {
-      background: #be123c;
-      border-color: #fda4af;
-      color: #ffffff;
+      background: #351e32;
+      border-color: #a75972;
+      color: #ffd8e0;
     }
-    .dcd-btn-danger:hover { background: #e11d48; border-color: #ffffff; }
+    .dcd-btn-danger:hover { background: #512641; }
     .dcd-btn-ghost {
       background: #13223b;
-      border-color: #38bdf8;
+      border-color: #3d5573;
       color: #e2eeff;
     }
-    .dcd-btn-ghost:hover { background: #1e3559; border-color: #ffffff; }
+    .dcd-btn-ghost:hover { background: #243853; border-color: #91f7e4; }
     .dcd-section {
-      background: #0f1d35;
-      border: 1px solid rgba(56, 189, 248, 0.28);
+      background: #162439;
+      border: 1px solid #334964;
       border-radius: 10px;
       padding: 14px 16px;
       margin-bottom: 14px;
@@ -112,7 +115,7 @@ function ensureStyles(): void {
       font-weight: 800;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: #7dd3fc;
+      color: #9eeada;
       font-family: ui-monospace, "Cascadia Mono", Menlo, monospace;
     }
     .dcd-input {
@@ -120,7 +123,7 @@ function ensureStyles(): void {
       box-sizing: border-box;
       padding: 10px 12px;
       border-radius: 8px;
-      border: 2px solid #38bdf8;
+      border: 1px solid #537191;
       background: #061020;
       color: #ffffff;
       font-size: 16px;
@@ -130,8 +133,8 @@ function ensureStyles(): void {
       outline: none;
     }
     .dcd-input:focus {
-      border-color: #ffd166;
-      box-shadow: 0 0 0 3px rgba(255, 209, 102, 0.22);
+      border-color: #67ebd5;
+      box-shadow: 0 0 0 3px rgba(103, 235, 213, 0.18);
     }
     .dcd-avatar-grid {
       display: grid;
@@ -180,9 +183,9 @@ function ensureStyles(): void {
       font-weight: 700;
       font-family: ui-monospace, "Cascadia Mono", Menlo, monospace;
     }
-    .dcd-pill.active {
-      background: #06b6d4;
-      border-color: #a5f3fc;
+    .dcd-pill.active, .dcd-pill[aria-selected="true"] {
+      background: #67ebd5;
+      border-color: #b5ffee;
       color: #04121f;
     }
     .dcd-settings-grid {
@@ -225,7 +228,36 @@ function ensureStyles(): void {
       gap: 10px;
       margin-top: 14px;
       padding-top: 12px;
-      border-top: 1px solid rgba(56, 189, 248, 0.3);
+      border-top: 1px solid #354b64;
+    }
+    .dcd-tabs { margin-bottom: 16px; }
+    #dcd-lb-body { overflow-x: auto; }
+    .dcd-controls { max-width: 520px; }
+    .dcd-control-list { margin: 0; }
+    .dcd-control-list > div {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      min-height: 24px;
+      padding: 10px 0;
+      border-bottom: 1px solid #344860;
+    }
+    .dcd-control-list dt { font-weight: 700; }
+    .dcd-control-list dd { margin: 0; color: #b1c6da; }
+    .dcd-control-list kbd {
+      padding: 3px 6px;
+      border: 1px solid #537191;
+      border-radius: 4px;
+      background: #1d3048;
+      color: #c6f8ec;
+    }
+    .dcd-help-note { color: #b1c6da; font-size: 14px; line-height: 1.5; }
+    @media (max-width: 560px) {
+      .dcd-modal { max-height: 94dvh; padding: 16px; }
+      .dcd-header { align-items: flex-start; }
+      .dcd-footer { flex-wrap: wrap; }
     }
     .dcd-lb-table {
       width: 100%;
@@ -287,8 +319,7 @@ export function closeActiveModal(): void {
 }
 
 /**
- * Mounts a full-screen OLED modal above the Phaser canvas while temporarily
- * pausing Phaser keyboard capture so text inputs work cleanly.
+ * Displays a dialog above the canvas with focus and keyboard input scoped to it.
  */
 export function mountModal(
   game: Phaser.Game | undefined,
@@ -309,16 +340,32 @@ export function mountModal(
 
   const backdrop = document.createElement('div');
   backdrop.className = 'dcd-backdrop';
+  const previousFocus = document.activeElement;
 
   const modal = document.createElement('div');
   modal.className = 'dcd-modal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.tabIndex = -1;
   modal.addEventListener('click', (e) => e.stopPropagation());
   backdrop.appendChild(modal);
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopImmediatePropagation();
       closeActiveModal();
+    }
+    if (e.key === 'Tab') {
+      const items = Array.from(modal.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href]'))
+        .filter((item) => !item.hasAttribute('disabled') && item.tabIndex >= 0 && item.getClientRects().length > 0);
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!first || !modal.contains(document.activeElement) || document.activeElement === modal ||
+          (e.shiftKey ? document.activeElement === first : document.activeElement === last)) {
+        e.preventDefault();
+        (e.shiftKey ? last ?? modal : first ?? modal).focus();
+      }
     }
   };
 
@@ -330,6 +377,7 @@ export function mountModal(
       kb.enabled = prevEnabled;
       kb.preventDefault = prevPreventDefault;
     }
+    if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
     onClosed?.();
   };
 
@@ -341,4 +389,10 @@ export function mountModal(
 
   buildContent(modal, closeActiveModal);
   document.body.appendChild(backdrop);
+  const heading = modal.querySelector('h2');
+  if (heading) {
+    heading.id ||= 'dcd-dialog-title';
+    modal.setAttribute('aria-labelledby', heading.id);
+  }
+  modal.focus({ preventScroll: true });
 }

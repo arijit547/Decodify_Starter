@@ -74,6 +74,15 @@ export interface GameEvents {
   'devil:run': { seed: number; count: number };
   'profile:changed': { name: string; avatarMode: 'builtin' | 'custom'; avatarId: string };
   'deaths:changed': { deaths: number };
+  'boss:player-hp': { hp: number };
+  'boss:state': {
+    active: boolean;
+    name: string;
+    hp: number;
+    maxHp: number;
+    phase: 1 | 2;
+    defeated?: boolean;
+  };
   'level:started': {
     levelId: string;
     name: string;

@@ -636,7 +636,13 @@ export function renderBuiltInPortraitDataUrl(avatarId: BuiltInAvatarId): string 
     avatarId,
     pixelResolution: 16,
     pixelStyle: 'true',
-    settings: { sfxEnabled: true, musicEnabled: true, screenShake: true, trapChaos: 'devil' },
+    settings: {
+      sfxEnabled: true,
+      musicEnabled: true,
+      musicMode: 'adaptive',
+      screenShake: true,
+      trapChaos: 'devil',
+    },
   };
   drawStyledHeroSheet(sctx, fakeProfile, null);
 

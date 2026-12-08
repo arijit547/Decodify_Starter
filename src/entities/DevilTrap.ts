@@ -8,7 +8,7 @@ import type { SplittableTile } from '@/systems/LevelManager';
 import type { GameScene } from '@/scenes/GameScene';
 
 export interface DevilTrapOptions {
-  kind: DevilTrapKind;
+  kind: Exclude<DevilTrapKind, 'firebird'>;
   tx?: number;
   ty?: number;
   dx?: number;
@@ -17,18 +17,17 @@ export interface DevilTrapOptions {
 
 type TrapPhase = 'armed' | 'telegraph' | 'active' | 'cooldown';
 
-const TAUNTS: Record<DevilTrapKind, string> = {
+const TAUNTS: Record<DevilTrapOptions['kind'], string> = {
   pit: 'TRAP: The ground just split open!',
   popspike: 'TRAP: Hidden pop-up floor spikes!',
   crumble: 'TRAP: Fake ground shattered beneath you!',
   drop: 'TRAP: Ceiling crusher incoming!',
   shift: 'TRAP: Sliding iron ambush block!',
-  saw: 'TRAP: Chasing buzzsaw unleashed — JUMP!',
   fakedoor: 'TRAP: Decoy portal! That was a spike trap!',
   launch: 'TRAP: Pressurized floor piston launched you!',
 };
 
-function textureForKind(kind: DevilTrapKind): string {
+function textureForKind(kind: DevilTrapOptions['kind']): string {
   switch (kind) {
     case 'crumble':
       return TEX.trapCrumble;
@@ -36,8 +35,6 @@ function textureForKind(kind: DevilTrapKind): string {
       return TEX.trapDrop;
     case 'shift':
       return TEX.trapShift;
-    case 'saw':
-      return TEX.trapSaw;
     case 'fakedoor':
       return TEX.trapFakeDoor;
     case 'launch':
@@ -50,7 +47,7 @@ function textureForKind(kind: DevilTrapKind): string {
 /**
  * Reactive 100% physical Level Devil–style surprise trap:
  * `pit` (sudden splitting ground chasm), `popspike`, `crumble`, `drop`,
- * `shift`, `saw`, `fakedoor`, `launch`.
+ * `shift`, `fakedoor`, `launch`.
  *
  * Uses pause-safe `delta` accumulation (`EC-06`) and always provides a clear
  * physical telegraph (`115–260ms`) so alert players can Jump, Double Jump, or Dash!
@@ -58,7 +55,7 @@ function textureForKind(kind: DevilTrapKind): string {
 export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
   declare body: Phaser.Physics.Arcade.Body;
 
-  readonly kind: DevilTrapKind;
+  readonly kind: DevilTrapOptions['kind'];
   private readonly homeX: number;
   private readonly homeY: number;
   private readonly targetX: number;
@@ -112,9 +109,6 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
     } else if (options.kind === 'fakedoor') {
       this.body.setSize(22, 36);
       this.body.setOffset(5, 8);
-    } else if (options.kind === 'saw') {
-      this.body.setSize(22, 22);
-      this.body.setOffset(5, 5);
     } else {
       this.body.setSize(22, 20);
       this.body.setOffset(5, 10);
@@ -195,10 +189,6 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
     } else if (this.kind === 'drop') {
       this.setAlpha(0.94);
       this.setScale(1, 1);
-    } else if (this.kind === 'saw') {
-      this.setAlpha(0.6);
-      this.setScale(0.75, 0.75);
-      this.y = this.floorY + 10;
     } else if (this.kind === 'fakedoor') {
       this.setAlpha(0.98);
       this.setScale(1, 1);
@@ -229,7 +219,6 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
         (this.kind === 'crumble' && dx < 46 && Math.abs(player.y - this.floorY) < 42) ||
         (this.kind === 'drop' && dx < 52 && dy > 0 && dy < 200) ||
         (this.kind === 'shift' && dx < 88 && Math.abs(dy) < 76) ||
-        (this.kind === 'saw' && dx < 120 && Math.abs(player.y - this.floorY) < 64) ||
         (this.kind === 'fakedoor' && dx < 44 && Math.abs(dy) < 56);
 
       if (triggered) {
@@ -260,10 +249,6 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
         this.x = this.homeX + shake;
         this.setTint(0xffd166);
       }
-      if (this.kind === 'saw') {
-        this.angle += dt * 0.55;
-      }
-
       const telegraphMs =
         this.kind === 'pit'
           ? 120
@@ -273,11 +258,9 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
               ? 160
               : this.kind === 'shift'
                 ? 140
-                : this.kind === 'saw'
-                  ? 220
-                  : this.kind === 'fakedoor'
-                    ? 180
-                    : 190;
+                : this.kind === 'fakedoor'
+                  ? 180
+                  : 190;
 
       if (this.timerMs >= telegraphMs) {
         this.phase = 'active';
@@ -329,12 +312,6 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
     } else if (this.kind === 'shift') {
       this.setTint(0xff3b6b);
       this.setScale(1.05, 1.05);
-    } else if (this.kind === 'saw') {
-      this.setAlpha(1);
-      this.setScale(1, 1);
-      this.y = this.floorY + 2;
-      this.gameScene.burst(this.x, this.y, 0xffd166, 10);
-      this.gameScene.shakeCamera(65, 0.003);
     } else if (this.kind === 'fakedoor') {
       this.setTexture(TEX.trapPop);
       this.setTint(0xff3b6b);
@@ -408,21 +385,6 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
           this.phase = 'cooldown';
           this.timerMs = 0;
         }
-      }
-    } else if (this.kind === 'saw') {
-      this.angle += dt * 0.9;
-      const player = this.gameScene.player;
-      const chaseDir = player ? Math.sign(player.x - this.x) || 1 : Math.sign(this.targetX - this.homeX) || 1;
-      const maxRange = 170;
-      const nextX = this.x + (chaseDir * 175 * dt) / 1000;
-      if (Math.abs(nextX - this.homeX) <= maxRange) {
-        this.x = nextX;
-      }
-      if (this.timerMs >= 1950) {
-        this.lethal = false;
-        this.setAlpha(0.3);
-        this.phase = 'cooldown';
-        this.timerMs = 0;
       }
     } else if (this.kind === 'fakedoor') {
       if (this.timerMs >= 1450) {

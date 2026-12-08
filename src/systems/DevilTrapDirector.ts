@@ -1,3 +1,4 @@
+import { GAME } from '@/config/game';
 import { kindForChar } from '@/data/legend';
 import type { TrapChaos } from '@/systems/ProfileManager';
 import { seededRandom } from '@/utils/math';
@@ -10,7 +11,7 @@ import type { LevelDef } from '@/types';
  * - `crumble`: fake solid floor shattering into a hazard
  * - `drop`: spiked ceiling crusher slamming down
  * - `shift`: sliding physical ambush block
- * - `saw`: spinning physical buzzsaw chasing along the floor
+ * - `firebird`: flying ambush that spits a low fireball toward the player
  * - `fakedoor`: decoy glowing exit portal that snaps into spikes
  * - `launch`: hidden pressurized piston pad catapulting the player upward
  */
@@ -20,7 +21,7 @@ export type DevilTrapKind =
   | 'crumble'
   | 'drop'
   | 'shift'
-  | 'saw'
+  | 'firebird'
   | 'fakedoor'
   | 'launch';
 
@@ -28,7 +29,7 @@ export interface DevilTrapPlan {
   kind: DevilTrapKind;
   tx: number;
   ty: number;
-  /** Horizontal slide/chase direction in tiles for `shift` / `saw`. */
+  /** Horizontal slide direction in tiles for `shift`. */
   dx?: number;
   /** Spawn ceiling row for `drop` ceiling crushers. */
   ceilingY?: number;
@@ -59,6 +60,9 @@ const CHAOS_MULTIPLIER: Record<TrapChaos, number> = {
   insane: 1.45,
 };
 
+/** Maximum horizontal distance the bird's fire can travel from its trap tile. */
+export const FIREBIRD_RANGE = 224;
+
 /**
  * Generates a fresh, fully randomized—yet 100% fair, physical, and un-softlockable—
  * set of Level Devil traps tailored to the stage's real tile geometry.
@@ -67,6 +71,7 @@ export function planDevilTraps(
   def: LevelDef,
   seed = Math.floor(1000 + Math.random() * 8999),
   chaos: TrapChaos = 'devil',
+  bossArena?: { left: number; right: number },
 ): DevilRunPlan {
   const safeSeed = Math.abs(Math.floor(seed)) || 1337;
   const rand = seededRandom(safeSeed);
@@ -100,14 +105,16 @@ export function planDevilTraps(
   }
 
   const isProtected = (tx: number): boolean =>
+    Boolean(bossArena && tx >= bossArena.left - 1 && tx <= bossArena.right + 1) ||
     protectedZones.some((z) => Math.abs(tx - z.x) <= z.radius);
+  const firebirdBuffer = Math.ceil(FIREBIRD_RANGE / (def.tileSize ?? GAME.TILE_SIZE)) + 1;
 
   // Collect all valid flat solid floor columns with at least 2 empty tiles headroom
   const candidates: Array<{
     tx: number;
     ty: number;
     hasHighCeiling: boolean;
-    flatRun: boolean;
+    canFly: boolean;
     canPitSplit: boolean;
   }> = [];
 
@@ -148,7 +155,17 @@ export function planDevilTraps(
         kindAt(x + 2, y) !== 'spike' &&
         kindAt(x - 1, y) !== 'spike';
 
-      candidates.push({ tx: x, ty: y, hasHighCeiling, flatRun, canPitSplit });
+      const canFly = hasHighCeiling &&
+        (!bossArena || x < bossArena.left - firebirdBuffer || x > bossArena.right + firebirdBuffer) &&
+        [-2, -1, 0, 1, 2].every((offset) => {
+          const col = x + offset;
+          return kindAt(col, y + 1) === 'solid' &&
+            kindAt(col, y) === null &&
+            kindAt(col, y - 1) === null &&
+            kindAt(col, y - 2) === null;
+        });
+
+      candidates.push({ tx: x, ty: y, hasHighCeiling, canFly, canPitSplit });
       break;
     }
   }
@@ -177,13 +194,20 @@ export function planDevilTraps(
     break;
   }
 
+  const firebirdSite = candidates.find(
+    (cand) => cand.canFly && usedCols.every((col) => Math.abs(col - cand.tx) >= minSpacing),
+  );
+  if (firebirdSite) {
+    chosen.push({ kind: 'firebird', tx: firebirdSite.tx, ty: firebirdSite.ty });
+    usedCols.push(firebirdSite.tx);
+  }
+
   for (const cand of candidates) {
     if (chosen.length >= targetCount) break;
     if (usedCols.some((c) => Math.abs(c - cand.tx) < minSpacing)) continue;
 
     const roll = rand();
     let kind: DevilTrapKind;
-    let dx: number | undefined;
     let ceilingY: number | undefined;
 
     if (roll < 0.18 && cand.canPitSplit && pitCount < maxPits) {
@@ -196,9 +220,6 @@ export function planDevilTraps(
     } else if (roll < 0.70 && cand.hasHighCeiling) {
       kind = 'drop';
       ceilingY = Math.max(2, cand.ty - 4);
-    } else if (roll < 0.83 && cand.flatRun) {
-      kind = 'saw';
-      dx = rand() < 0.5 ? 5 : -5;
     } else if (roll < 0.93 && cand.hasHighCeiling) {
       kind = 'launch';
     } else if (!hasFakeDoor && def.id !== '1-1' && cand.tx > width * 0.35 && cand.tx < width * 0.8) {
@@ -208,13 +229,13 @@ export function planDevilTraps(
       kind = 'popspike';
     }
 
-    chosen.push({ kind, tx: cand.tx, ty: cand.ty, dx, ceilingY });
+    chosen.push({ kind, tx: cand.tx, ty: cand.ty, ceilingY });
     usedCols.push(cand.tx);
   }
 
   // Cheeky Level Devil Troll Goal Shift (disabled on 1-1 for smooth onboarding & smoke tests)
   let trollGoalShiftTiles = 0;
-  if (def.id !== '1-1' && goalObj && rand() < 0.65) {
+  if (!bossArena && def.id !== '1-1' && goalObj && rand() < 0.65) {
     const gx = Math.floor(goalObj.x);
     const gy = Math.floor(goalObj.y);
     const canShiftLeft =

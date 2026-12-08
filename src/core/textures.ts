@@ -40,12 +40,15 @@ export const TEX = {
   trapCrumble: 'trap-crumble',
   trapDrop: 'trap-drop',
   trapShift: 'trap-shift',
-  trapSaw: 'trap-saw',
+  firebird: 'firebird',
+  fireball: 'fireball',
   trapFakeDoor: 'trap-fakedoor',
   trapLaunch: 'trap-launch',
   deathMark: 'death-mark',
   tungtung: 'tungtung',
   tungtungImg: 'tungtung-real',
+  boss: 'cyber-boss',
+  bossBullet: 'boss-bullet',
 } as const;
 
 /** The hero sheet is 8 frames of 48×48 full-human sprites, laid out left to right. */
@@ -673,35 +676,39 @@ function drawTrapShift(ctx: Ctx): void {
   ctx.fillRect(10, 21, 12, 3);
 }
 
-function drawTrapSaw(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 32, 32);
-  const cx = 16;
-  const cy = 16;
-  // Saw teeth
-  ctx.fillStyle = '#e2e8f0';
-  ctx.strokeStyle = '#ef4444';
-  ctx.lineWidth = 1.2;
+function fillPolygon(ctx: Ctx, points: Array<[number, number]>, color: string): void {
+  const [start, ...rest] = points;
   ctx.beginPath();
-  const teeth = 10;
-  for (let i = 0; i < teeth * 2; i++) {
-    const angle = (i * Math.PI) / teeth;
-    const r = i % 2 === 0 ? 14 : 9.5;
-    const x = cx + Math.cos(angle) * r;
-    const y = cy + Math.sin(angle) * r;
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
+  ctx.moveTo(...start);
+  for (const point of rest) ctx.lineTo(...point);
   ctx.closePath();
+  ctx.fillStyle = color;
   ctx.fill();
-  ctx.stroke();
+}
 
-  // Inner metallic hub + crimson core
-  circle(ctx, cx, cy, 6.5);
-  ctx.fillStyle = '#1e293b';
-  ctx.fill();
-  circle(ctx, cx, cy, 3.2);
-  ctx.fillStyle = '#ff3b6b';
-  ctx.fill();
+function drawFirebird(ctx: Ctx): void {
+  for (const [index, wingTip] of [5, 19, 38].entries()) {
+    ctx.save();
+    ctx.translate(index * 64, 0);
+
+    fillPolygon(ctx, [[30, 28], [19, 21], [4, 25], [13, 30], [6, 35], [29, 35]], '#fb6336');
+    fillPolygon(ctx, [[37, 31], [30, 36], [17, wingTip + 10], [12, wingTip], [25, wingTip + 4], [34, 24]], '#45182c');
+    fillPolygon(ctx, [[21, 32], [22, 25], [39, 23], [43, 16], [52, 16], [62, 25], [53, 30], [42, 38], [28, 39]], '#5a1d2e');
+    fillPolygon(ctx, [[26, 32], [38, 30], [52, 23], [61, 25], [51, 29], [42, 36], [29, 36]], '#f97342');
+    fillPolygon(ctx, [[35, 31], [27, 34], [19, wingTip + 8], [8, wingTip + 4], [18, wingTip], [28, wingTip + 4]], '#972d36');
+    fillPolygon(ctx, [[28, 31], [16, wingTip + 8], [8, wingTip + 4], [17, wingTip + 3], [23, wingTip + 7]], '#ff984e');
+    fillPolygon(ctx, [[41, 19], [43, 11], [48, 16], [51, 12], [52, 19]], '#ffc373');
+    ctx.fillStyle = '#fff3bc';
+    ctx.fillRect(49, 20, 4, 3);
+    ctx.fillRect(57, 24, 4, 2);
+    ctx.restore();
+  }
+}
+
+function drawFireball(ctx: Ctx): void {
+  fillPolygon(ctx, [[2, 6], [12, 7], [19, 2], [27, 5], [30, 10], [27, 15], [19, 18], [10, 14], [3, 15], [8, 10]], '#fa4a24');
+  fillPolygon(ctx, [[10, 10], [17, 6], [23, 4], [28, 9], [24, 14], [17, 15]], '#ffb544');
+  fillPolygon(ctx, [[16, 10], [22, 7], [26, 10], [22, 13]], '#fff3bc');
 }
 
 function drawTrapFakeDoor(ctx: Ctx): void {
@@ -1007,6 +1014,134 @@ function drawBatShape(ctx: Ctx, x: number, y: number): void {
 }
 
 /**
+ * Draws a 4-frame (`256 × 64`, each `64 × 64`) Cyber-Samurai Boss NPC:
+ *  - Frame 0: Armored samurai combat stance (katana ready)
+ *  - Frame 1: Plasma rifle / laser arm aimed forward
+ *  - Frame 2: Wide glowing crimson-white Katana Slash swing!
+ *  - Frame 3: Mid-air ambush leap / dodge dash pose
+ */
+function drawCyberBoss(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 256, 64);
+
+  for (let f = 0; f < 4; f++) {
+    const ox = f * 64;
+    const bob = f === 1 ? 1 : f === 3 ? -3 : 0;
+
+    // Flowing crimson neon samurai cape
+    ctx.fillStyle = '#881337';
+    ctx.beginPath();
+    ctx.moveTo(ox + 34, 22 + bob);
+    ctx.lineTo(ox + 54, 30 + bob + (f === 3 ? -6 : 0));
+    ctx.lineTo(ox + 50, 52 + bob);
+    ctx.lineTo(ox + 32, 48 + bob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#f43f5e';
+    ctx.fillRect(ox + 44, 30 + bob, 4, 18);
+
+    // Armored legs + greaves
+    const legA = f === 3 ? -6 : f === 2 ? -5 : -2;
+    const legB = f === 3 ? 6 : f === 2 ? 7 : 3;
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(ox + 26 + legA, 44 + bob, 7, 16);
+    ctx.fillRect(ox + 34 + legB, 44 + bob, 7, 16);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(ox + 26 + legA, 55 + bob, 8, 4);
+    ctx.fillRect(ox + 34 + legB, 55 + bob, 8, 4);
+
+    // Cyber-samurai chest armor + glowing core
+    ctx.fillStyle = '#1e1b4b';
+    rounded(ctx, ox + 22, 22 + bob, 22, 24, 5);
+    ctx.fill();
+    ctx.strokeStyle = '#ff3b6b';
+    ctx.lineWidth = 1.6;
+    rounded(ctx, ox + 22, 22 + bob, 22, 24, 5);
+    ctx.stroke();
+    // Shoulder pauldrons
+    ctx.fillStyle = '#312e81';
+    rounded(ctx, ox + 17, 21 + bob, 8, 9, 3);
+    ctx.fill();
+    rounded(ctx, ox + 40, 21 + bob, 8, 9, 3);
+    ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(ox + 30, 28 + bob, 6, 5); // reactor emblem
+
+    // Kabuto cyber-samurai helmet + glowing crimson visor (facing LEFT!)
+    ctx.fillStyle = '#0f172a';
+    rounded(ctx, ox + 23, 8 + bob, 20, 16, 5);
+    ctx.fill();
+    // Golden samurai helmet crest (kabuto horns)
+    ctx.fillStyle = '#ffd166';
+    ctx.beginPath();
+    ctx.moveTo(ox + 32, 10 + bob);
+    ctx.lineTo(ox + 22, 2 + bob);
+    ctx.lineTo(ox + 27, 10 + bob);
+    ctx.moveTo(ox + 34, 10 + bob);
+    ctx.lineTo(ox + 44, 2 + bob);
+    ctx.lineTo(ox + 39, 10 + bob);
+    ctx.fill();
+    // Fierce glowing crimson visor slit
+    ctx.fillStyle = '#ff3b6b';
+    ctx.fillRect(ox + 24, 15 + bob, 13, 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ox + 25, 16 + bob, 5, 2);
+
+    // Weapons per stance!
+    if (f === 1) {
+      // Frame 1: Plasma Rifle / Laser Cannon aimed LEFT
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(ox + 4, 28 + bob, 22, 7);
+      ctx.fillStyle = '#ff3b6b';
+      ctx.fillRect(ox + 2, 29 + bob, 6, 5);
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(ox + 10, 30 + bob, 8, 2);
+    } else if (f === 2) {
+      // Frame 2: Dramatic glowing Neon Katana Slash!
+      ctx.strokeStyle = '#ff3b6b';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(ox + 22, 32 + bob, 22, Math.PI * 0.65, Math.PI * 1.45);
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(ox + 26, 30 + bob);
+      ctx.lineTo(ox + 2, 16 + bob);
+      ctx.stroke();
+    } else {
+      // Frames 0 & 3: Drawn glowing Neon Katana held diagonally
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(ox + 24, 34 + bob);
+      ctx.lineTo(ox + 6, 14 + bob);
+      ctx.stroke();
+      ctx.strokeStyle = '#ff3b6b';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(ox + 24, 34 + bob);
+      ctx.lineTo(ox + 6, 14 + bob);
+      ctx.stroke();
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(ox + 22, 32 + bob, 5, 4); // katana hilt
+    }
+  }
+}
+
+function drawBossBullet(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 16, 16);
+  circle(ctx, 8, 8, 7);
+  ctx.fillStyle = '#ff3b6b';
+  ctx.fill();
+  circle(ctx, 8, 8, 4.5);
+  ctx.fillStyle = '#fde047';
+  ctx.fill();
+  circle(ctx, 7, 7, 2);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill();
+}
+
+/**
  * Redraws the live `TEX.hero` spritesheet in place using the player's current
  * built-in avatar palette OR their uploaded 2D pixelated photo.
  */
@@ -1055,11 +1190,14 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.trapCrumble, 32, 32, drawTrapCrumble);
   makeCanvas(scene, TEX.trapDrop, 32, 32, drawTrapDrop);
   makeCanvas(scene, TEX.trapShift, 32, 32, drawTrapShift);
-  makeCanvas(scene, TEX.trapSaw, 32, 32, drawTrapSaw);
+  makeCanvas(scene, TEX.firebird, 192, 48, drawFirebird);
+  makeCanvas(scene, TEX.fireball, 32, 20, drawFireball);
   makeCanvas(scene, TEX.trapFakeDoor, 32, 48, drawTrapFakeDoor);
   makeCanvas(scene, TEX.trapLaunch, 32, 32, drawTrapLaunch);
   makeCanvas(scene, TEX.deathMark, 20, 20, drawDeathMark);
   makeCanvas(scene, TEX.tungtung, 288, 112, drawTungTung);
+  makeCanvas(scene, TEX.boss, 256, 64, drawCyberBoss);
+  makeCanvas(scene, TEX.bossBullet, 16, 16, drawBossBullet);
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
@@ -1083,7 +1221,9 @@ export function createGameTextures(scene: Phaser.Scene): void {
   addStripFrames(scene, TEX.walker, 2, 32);
   addStripFrames(scene, TEX.drone, 2, 32);
   addStripFrames(scene, TEX.sentinel, 2, 32);
+  addRectStripFrames(scene, TEX.firebird, 3, 64, 48);
   addRectStripFrames(scene, TEX.tungtung, 4, 72, 112);
+  addStripFrames(scene, TEX.boss, 4, 64);
 }
 
 function addRectStripFrames(

@@ -43,6 +43,8 @@ export class PacketHero extends Player {
   private dashRemainingMs = 0;
   private dashDir = 1;
   private dashCooldownUntil = 0;
+  private attackCooldownUntil = 0;
+  private attackingUntil = 0;
   private wasOnGround = false;
   private wasJumpingUp = false;
   private ghostTimer = 0;
@@ -55,6 +57,10 @@ export class PacketHero extends Player {
 
   get isDashing(): boolean {
     return this.dashRemainingMs > 0;
+  }
+
+  get isAttacking(): boolean {
+    return this.scene.time.now < this.attackingUntil;
   }
 
   get hasDashCharge(): boolean {
@@ -106,6 +112,15 @@ export class PacketHero extends Player {
       this.dashCharges = 1;
       if (!this.wasOnGround) {
         this.popScale(1.16, 0.86);
+      }
+    }
+
+    // Melee combat: Punch (`F` / `J`) and Heavy Kick (`V` / `B`).
+    if (time >= this.attackCooldownUntil) {
+      if (input.consumePunch()) {
+        this.performMelee('punch', time);
+      } else if (input.consumeKick()) {
+        this.performMelee('kick', time);
       }
     }
 
@@ -192,6 +207,29 @@ export class PacketHero extends Player {
     this.wasOnGround = onGround;
   }
 
+  private performMelee(kind: 'punch' | 'kick', time: number): void {
+    const dir = Number(input.right) - Number(input.left) || this.direction;
+    const isKick = kind === 'kick';
+    this.attackCooldownUntil = time + (isKick ? 310 : 190);
+    this.attackingUntil = time + (isKick ? 200 : 140);
+
+    // Snappy combat step-in + squash/stretch pose
+    this.body.setVelocityX(this.body.velocity.x * 0.4 + dir * (isKick ? 145 : 95));
+    this.popScale(isKick ? 1.32 : 1.22, isKick ? 0.82 : 0.9);
+
+    const reachX = isKick ? 36 : 28;
+    const boxW = isKick ? 62 : 48;
+    const boxH = isKick ? 40 : 32;
+    const hitX = this.x + dir * reachX;
+    const hitY = this.y + (isKick ? 2 : -2);
+
+    this.gameScene.onPlayerMeleeAttack(
+      kind,
+      { x: hitX - boxW / 2, y: hitY - boxH / 2, width: boxW, height: boxH },
+      dir,
+    );
+  }
+
   private popScale(sx: number, sy: number): void {
     this.scene.tweens.killTweensOf(this);
     this.setScale(sx, sy);
@@ -220,6 +258,6 @@ export class PacketHero extends Player {
   }
 }
 
-export function createPlayer(scene: GameScene, x: number, y: number): Player {
+export function createPlayer(scene: GameScene, x: number, y: number): PacketHero {
   return new PacketHero(scene, x, y, PLAYER_SPEC);
 }
