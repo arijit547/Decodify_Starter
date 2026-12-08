@@ -11,7 +11,10 @@ export type SfxName =
   | 'checkpoint'
   | 'hurt'
   | 'win'
-  | 'ui';
+  | 'ui'
+  | 'trap'
+  | 'crumble'
+  | 'troll';
 
 const MUTE_KEY = 'decodify.muted.v1';
 
@@ -120,6 +123,17 @@ export class SoundSynth {
         break;
       case 'ui':
         this.tone(ctx, 'sine', 620, 740, now, 0.05, 0.06);
+        break;
+      case 'trap':
+        this.tone(ctx, 'sawtooth', 320, 920, now, 0.07, 0.09);
+        break;
+      case 'crumble':
+        this.tone(ctx, 'square', 150, 55, now, 0.16, 0.1);
+        this.tone(ctx, 'sawtooth', 110, 42, now + 0.06, 0.14, 0.08);
+        break;
+      case 'troll':
+        this.tone(ctx, 'triangle', 680, 420, now, 0.11, 0.1);
+        this.tone(ctx, 'triangle', 560, 280, now + 0.11, 0.14, 0.1);
         break;
     }
   }

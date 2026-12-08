@@ -16,6 +16,10 @@ export const KNOWN_ENTITY_TYPES = [
   'hazard.pulse',
   'enemy.hover',
   'enemy.sentinel',
+  'trap.popspike',
+  'trap.crumble',
+  'trap.drop',
+  'trap.shift',
 ] as const;
 
 export type KnownEntityType = (typeof KNOWN_ENTITY_TYPES)[number];

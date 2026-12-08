@@ -28,6 +28,7 @@ export class HudScene extends Phaser.Scene {
   private timerText!: Phaser.GameObjects.Text;
   private phasePill!: Phaser.GameObjects.Text;
   private aiBadge!: Phaser.GameObjects.Text;
+  private devilBadge!: Phaser.GameObjects.Text;
   private livesText!: Phaser.GameObjects.Text;
   private muteBtn!: Phaser.GameObjects.Text;
   private toast!: Phaser.GameObjects.Text;
@@ -40,7 +41,7 @@ export class HudScene extends Phaser.Scene {
     super(SCENES.HUD);
   }
 
-  create(data: { levelId?: string }): void {
+  create(data: { levelId?: string; devilSeed?: number; devilCount?: number }): void {
     this.levelId = data.levelId ?? gameState.currentLevelId;
     const level = getLevel(this.levelId);
 
@@ -142,6 +143,21 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud)
       .setVisible(this.levelId === 'ai-vault');
 
+    const initialDevilText =
+      data.devilSeed && data.devilCount !== undefined
+        ? `😈 DEVIL #${data.devilSeed} · ${data.devilCount} RANDOM TRAPS`
+        : '😈 DEVIL TRAPS: RANDOM';
+    this.devilBadge = this.add
+      .text(GAME.WIDTH - 14, 62, initialDevilText, {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        color: '#ff8fd0',
+        backgroundColor: '#1b0b22cc',
+        padding: { x: 8, y: 4 },
+      })
+      .setOrigin(1, 0)
+      .setDepth(DEPTH.hud);
+
     this.toast = this.add
       .text(GAME.WIDTH / 2, GAME.HEIGHT - 14, '', {
         fontFamily: GAME.MONO,
@@ -170,6 +186,9 @@ export class HudScene extends Phaser.Scene {
           .setText(label)
           .setColor(mode === 'online' ? '#7ef2d0' : '#ffd166')
           .setVisible(true);
+      }),
+      bus.on('devil:run', ({ seed, count }) => {
+        this.devilBadge.setText(`😈 DEVIL #${seed} · ${count} RANDOM TRAPS`);
       }),
       bus.on('toast', ({ text }) => {
         if (text) this.showToast(text);

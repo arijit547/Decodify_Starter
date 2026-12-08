@@ -1,0 +1,60 @@
+import { describe, expect, it } from 'vitest';
+import { buildProceduralFallbackLevel } from '@/ai/proceduralFallback';
+import { WORLDS } from '@/levels/worlds';
+import { planDevilTraps } from '@/systems/DevilTrapDirector';
+
+describe('DevilTrapDirector — fully randomized, fair Level Devil trap planner', () => {
+  it('produces distinct randomized trap layouts across different seeds', () => {
+    const level12 = WORLDS[0].levels[1];
+    const planA = planDevilTraps(level12, 1001);
+    const planB = planDevilTraps(level12, 7777);
+
+    expect(planA.traps.length).toBeGreaterThanOrEqual(4);
+    expect(planB.traps.length).toBeGreaterThanOrEqual(4);
+    expect(planA.traps).not.toEqual(planB.traps);
+  });
+
+  it('never places traps in spawn safe zone, goal zone, checkpoints, or NPCs, and enforces >=4 tile spacing', () => {
+    const allStages = [...WORLDS.flatMap((w) => w.levels), buildProceduralFallbackLevel(42)];
+
+    for (const stage of allStages) {
+      for (const seed of [101, 2026, 9876]) {
+        const plan = planDevilTraps(stage, seed);
+        expect(plan.traps.length, `${stage.id} seed ${seed} trap count`).toBeGreaterThanOrEqual(2);
+
+        const protectedObjs = (stage.objects ?? []).filter(
+          (o) => o.type === 'goal' || o.type === 'checkpoint' || o.type === 'npc.keeper',
+        );
+
+        const sortedX = plan.traps.map((t) => t.tx).sort((a, b) => a - b);
+        for (let i = 1; i < sortedX.length; i++) {
+          expect(sortedX[i] - sortedX[i - 1]).toBeGreaterThanOrEqual(4);
+        }
+
+        for (const trap of plan.traps) {
+          // Never within 5 tiles of playerStart
+          expect(Math.abs(trap.tx - stage.playerStart.x)).toBeGreaterThanOrEqual(6);
+
+          for (const obj of protectedObjs) {
+            const minClear = obj.type === 'goal' ? 4 : 2;
+            expect(
+              Math.abs(trap.tx - Math.floor(obj.x)),
+              `trap at x=${trap.tx} too close to ${obj.type} at x=${obj.x} in ${stage.id}`,
+            ).toBeGreaterThanOrEqual(minClear);
+          }
+        }
+      }
+    }
+  });
+
+  it('disables troll goal dodge on 1-1 for clean onboarding/smoke stability and enables safe shifts on later stages', () => {
+    const level11 = WORLDS[0].levels[0];
+    for (let s = 1; s <= 15; s++) {
+      expect(planDevilTraps(level11, s).trollGoalShiftTiles).toBe(0);
+    }
+
+    const level13 = WORLDS[0].levels[2];
+    const shifts = Array.from({ length: 20 }, (_, i) => planDevilTraps(level13, 500 + i).trollGoalShiftTiles);
+    expect(shifts.some((dx) => dx !== 0)).toBe(true);
+  });
+});

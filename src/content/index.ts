@@ -2,6 +2,7 @@ import { registerEntity } from '@/core/Registry';
 import { CheckpointNode } from '@/entities/CheckpointNode';
 import { CipherShard } from '@/entities/CipherShard';
 import { Coin } from '@/entities/Coin';
+import { DevilTrap } from '@/entities/DevilTrap';
 import { Goal } from '@/entities/Goal';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
@@ -80,3 +81,18 @@ registerEntity('enemy.sentinel', (scene, spec) => {
   const shieldBit: PhaseBit = Number(spec.shieldBit) === 1 ? 1 : 0;
   return new GlitchSentinel(scene, spec.x, spec.y, shieldBit);
 });
+
+registerEntity('trap.popspike', (scene, spec) => new DevilTrap(scene, spec.x, spec.y, { kind: 'popspike' }));
+registerEntity('trap.crumble', (scene, spec) => new DevilTrap(scene, spec.x, spec.y, { kind: 'crumble' }));
+registerEntity('trap.drop', (scene, spec) =>
+  new DevilTrap(scene, spec.x, spec.y, {
+    kind: 'drop',
+    ceilingY: spec.ceilingY !== undefined ? Number(spec.ceilingY) : undefined,
+  }),
+);
+registerEntity('trap.shift', (scene, spec) =>
+  new DevilTrap(scene, spec.x, spec.y, {
+    kind: 'shift',
+    dx: spec.dx !== undefined ? Number(spec.dx) : -2,
+  }),
+);

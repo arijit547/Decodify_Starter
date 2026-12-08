@@ -11,6 +11,7 @@ import { createPlayer } from '@/content/player';
 import type { CheckpointNode } from '@/entities/CheckpointNode';
 import type { CipherShard } from '@/entities/CipherShard';
 import type { Coin } from '@/entities/Coin';
+import { DevilTrap } from '@/entities/DevilTrap';
 import type { Enemy } from '@/entities/Enemy';
 import { GlitchSentinel } from '@/entities/enemies/GlitchSentinel';
 import type { MovingPlatform } from '@/entities/MovingPlatform';
@@ -19,6 +20,7 @@ import type { PhaseBlock } from '@/entities/PhaseBlock';
 import type { Player } from '@/entities/Player';
 import type { Spring } from '@/entities/Spring';
 import { getLevel, nextLevel } from '@/levels/worlds';
+import { planDevilTraps, type DevilRunPlan } from '@/systems/DevilTrapDirector';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { LevelManager } from '@/systems/LevelManager';
@@ -36,6 +38,7 @@ export interface WorldGroups {
   springs: Phaser.Physics.Arcade.StaticGroup;
   hazards: Phaser.Physics.Arcade.StaticGroup;
   lasers: Phaser.Physics.Arcade.StaticGroup;
+  devilTraps: Phaser.Physics.Arcade.Group;
   platforms: Phaser.Physics.Arcade.Group;
   phaseBlocks: Phaser.Physics.Arcade.StaticGroup;
 }
@@ -64,6 +67,8 @@ export class GameScene extends Phaser.Scene {
   private tuning?: TuningPanel;
   private dropThroughUntil = 0;
   private hitstopUntil = 0;
+  private devilPlan?: DevilRunPlan;
+  private trollGoalTriggered = false;
   private unsubscribers: Array<() => void> = [];
   /** Last-seen platform positions, so we can compute their per-frame motion. */
   private platformPrev = new Map<MovingPlatform, { x: number; y: number }>();
@@ -85,6 +90,7 @@ export class GameScene extends Phaser.Scene {
     this.dying = false;
     this.dropThroughUntil = 0;
     this.hitstopUntil = 0;
+    this.trollGoalTriggered = false;
     this.platformPrev.clear();
     this.phase.reset(0);
 
@@ -110,12 +116,25 @@ export class GameScene extends Phaser.Scene {
       springs: this.physics.add.staticGroup(),
       hazards: this.physics.add.staticGroup(),
       lasers: this.physics.add.staticGroup(),
+      devilTraps: this.physics.add.group({ allowGravity: false }),
       platforms: this.physics.add.group({ allowGravity: false }),
       phaseBlocks: this.physics.add.staticGroup(),
     };
 
     this.level = new LevelManager(this, def);
     this.level.build();
+
+    // Level Devil Mode: generate a fresh, fully randomized fair trap layout on every attempt!
+    const runSeed = Math.floor(1000 + Math.random() * 8999);
+    this.devilPlan = planDevilTraps(def, runSeed);
+    for (const trap of this.devilPlan.traps) {
+      const worldPos = this.level.tileToWorld(trap.tx, trap.ty);
+      new DevilTrap(this, worldPos.x, worldPos.y, {
+        kind: trap.kind,
+        dx: trap.dx,
+        ceilingY: trap.ceilingY,
+      });
+    }
 
     const spawnTile = gameState.checkpoint ?? def.playerStart;
     const spawn = this.level.tileToWorld(spawnTile.x, spawnTile.y);
@@ -133,7 +152,11 @@ export class GameScene extends Phaser.Scene {
     );
 
     // HUD is a parallel scene so it never scrolls or fades with the camera.
-    this.scene.launch(SCENES.HUD, { levelId: def.id });
+    this.scene.launch(SCENES.HUD, {
+      levelId: def.id,
+      devilSeed: this.devilPlan.seed,
+      devilCount: this.devilPlan.traps.length,
+    });
     this.scene.bringToTop(SCENES.HUD);
 
     bus.emit('level:started', {
@@ -146,6 +169,12 @@ export class GameScene extends Phaser.Scene {
     });
     bus.emit('shards:changed', { shards: gameState.levelShards, total: gameState.totalLevelShards });
     bus.emit('phase:changed', { bit: this.phase.bit });
+    if (this.devilPlan) {
+      bus.emit('devil:run', {
+        seed: this.devilPlan.seed,
+        count: this.devilPlan.traps.length,
+      });
+    }
 
     this.bindKeys();
     synth.unlock();
@@ -206,8 +235,45 @@ export class GameScene extends Phaser.Scene {
 
     this.player.update(time, delta);
     this.carryRiders();
+    this.checkTrollGoalDodge();
 
     if (this.player.y > this.level.heightPx + 120) this.killPlayer();
+  }
+
+  /**
+   * Level Devil Troll Goal: once per attempt (on stages 1-2+), when the player
+   * walks into approach range of the Goal flag, it cheekily slides 2 tiles onto
+   * verified solid ground!
+   */
+  private checkTrollGoalDodge(): void {
+    if (this.trollGoalTriggered || !this.level.goal || !this.devilPlan) return;
+    const shift = this.devilPlan.trollGoalShiftTiles;
+    if (shift === 0) return;
+
+    const goal = this.level.goal;
+    const dx = Math.abs(this.player.x - goal.x);
+    const dy = Math.abs(this.player.y - (goal.y - 32));
+    // Trigger only on walking/jumping approach (not direct overlap)
+    if (dx >= 34 && dx <= 82 && dy < 72) {
+      this.trollGoalTriggered = true;
+      const targetX = goal.x + shift * this.level.tileSize;
+      synth.play('troll');
+      this.burst(goal.x, goal.y - 40, 0xff5ca8, 12);
+      bus.emit('toast', { text: '😈 LEVEL DEVIL: Haha! The Goal just dodged you!' });
+
+      this.tweens.add({
+        targets: goal,
+        x: targetX,
+        duration: 240,
+        ease: 'Back.easeOut',
+        onUpdate: () => {
+          goal.body.updateFromGameObject();
+        },
+        onComplete: () => {
+          goal.body.updateFromGameObject();
+        },
+      });
+    }
   }
 
   /* ------------------------------------------------------------- setup */
@@ -259,6 +325,10 @@ export class GameScene extends Phaser.Scene {
 
     this.physics.add.overlap(this.player, this.groups.lasers, (_p, object) => {
       this.handleLaser(object as Phaser.GameObjects.Rectangle);
+    });
+
+    this.physics.add.overlap(this.player, this.groups.devilTraps, (_p, object) => {
+      this.handleDevilTrap(object as DevilTrap);
     });
 
     this.physics.add.overlap(this.player, this.groups.springs, (_p, object) => {
@@ -327,6 +397,15 @@ export class GameScene extends Phaser.Scene {
     synth.play('hurt');
     this.burst(this.player.x, this.player.y, 0xff3b6b, 8);
     this.cameras.main.shake(90, 0.005);
+    if (!gameState.loseLife()) this.gameOver();
+  }
+
+  private handleDevilTrap(trap: DevilTrap): void {
+    if (!trap.isLethal) return;
+    if (!this.player.hurt(trap.x, this.time.now)) return;
+    synth.play('hurt');
+    this.burst(this.player.x, this.player.y, 0xff3b6b, 10);
+    this.cameras.main.shake(110, 0.006);
     if (!gameState.loseLife()) this.gameOver();
   }
 

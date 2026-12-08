@@ -34,6 +34,10 @@ export const TEX = {
   laserEmitter: 'laser-emitter',
   drone: 'drone',
   sentinel: 'sentinel',
+  trapPop: 'trap-pop',
+  trapCrumble: 'trap-crumble',
+  trapDrop: 'trap-drop',
+  trapShift: 'trap-shift',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -586,6 +590,81 @@ function drawSentinel(ctx: Ctx): void {
   frame(32, 1);
 }
 
+function drawTrapPop(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#311226';
+  ctx.fillRect(2, 26, 28, 6);
+  ctx.fillStyle = '#ff3b6b';
+  ctx.strokeStyle = '#ffd166';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 4; i++) {
+    const x = 2 + i * 7;
+    ctx.beginPath();
+    ctx.moveTo(x, 26);
+    ctx.lineTo(x + 3.5, 8);
+    ctx.lineTo(x + 7, 26);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+}
+
+function drawTrapCrumble(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#4fae56';
+  ctx.fillRect(0, 14, 32, 6);
+  ctx.fillStyle = '#7a5230';
+  ctx.fillRect(0, 20, 32, 12);
+  // Subtle devil hairline crack
+  ctx.strokeStyle = '#ff3b6b';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(9, 15);
+  ctx.lineTo(15, 22);
+  ctx.lineTo(12, 27);
+  ctx.lineTo(20, 31);
+  ctx.stroke();
+}
+
+function drawTrapDrop(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#2b1b3d';
+  rounded(ctx, 2, 2, 28, 12, 3);
+  ctx.fill();
+  ctx.strokeStyle = '#ff5ca8';
+  ctx.lineWidth = 1.5;
+  rounded(ctx, 2, 2, 28, 12, 3);
+  ctx.stroke();
+  // Downward crimson crusher teeth
+  ctx.fillStyle = '#ff3b6b';
+  for (let i = 0; i < 3; i++) {
+    const x = 4 + i * 8;
+    ctx.beginPath();
+    ctx.moveTo(x, 14);
+    ctx.lineTo(x + 4, 30);
+    ctx.lineTo(x + 8, 14);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawTrapShift(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = '#26133a';
+  rounded(ctx, 3, 6, 26, 22, 4);
+  ctx.fill();
+  ctx.strokeStyle = '#ff3b6b';
+  ctx.lineWidth = 2;
+  rounded(ctx, 3, 6, 26, 22, 4);
+  ctx.stroke();
+  // Evil glowing eyes
+  ctx.fillStyle = '#ffd166';
+  ctx.fillRect(8, 13, 5, 4);
+  ctx.fillRect(19, 13, 5, 4);
+  ctx.fillStyle = '#ff3b6b';
+  ctx.fillRect(10, 21, 12, 3);
+}
+
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
@@ -600,6 +679,10 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.laserEmitter, 32, 32, drawLaserEmitter);
   makeCanvas(scene, TEX.drone, 64, 32, drawDrone);
   makeCanvas(scene, TEX.sentinel, 64, 32, drawSentinel);
+  makeCanvas(scene, TEX.trapPop, 32, 32, drawTrapPop);
+  makeCanvas(scene, TEX.trapCrumble, 32, 32, drawTrapCrumble);
+  makeCanvas(scene, TEX.trapDrop, 32, 32, drawTrapDrop);
+  makeCanvas(scene, TEX.trapShift, 32, 32, drawTrapShift);
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);

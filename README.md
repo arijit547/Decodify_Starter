@@ -46,7 +46,8 @@ Open the printed Vite URL, press `Enter` twice, and play from Sector `1-1`.
 - **BitDrone (`enemy.hover`):** Sine-wave aerial sweeper acting as both a threat and a mid-air stomp-chain dash refiller.
 - **GlitchSentinel (`enemy.sentinel`):** Armored patroller carrying a `[0]` Cyan or `[1]` Magenta energy shield; stomp bounces off unless you flip Polarity (`E`) first to expose it.
 - **PulseLaser (`hazard.pulse`):** Scene-time-driven (pause-safe) telegraphed rhythmic or polarity-locked corruption laser.
-- **Web Audio Procedural Synth (`src/core/synth.ts`):** Zero-file Web Audio API SFX (jump, dash, phase, coin, shard, stomp, spring, checkpoint, hurt, win, UI) + subtle synthwave pulse loop + persisted `M` mute toggle (`decodify.muted.v1`).
+- **Level Devil Randomized Trap Director (`DevilTrapDirector.ts` + `DevilTrap.ts`):** Every single attempt rolls a fresh random seed (`😈 DEVIL #XXXX`) placing reactive surprise traps — **Hidden Pop-Up Spikes (`trap.popspike`)**, **Crumbling Fake Floors (`trap.crumble`)**, **Falling Ceiling Crushers (`trap.drop`)**, **Sliding Ambush Blocks (`trap.shift`)**, and a cheeky one-time **Troll Goal Dodge** on stages `1-2+` — all mathematically spaced (`>= 4` tiles) and kept clear of spawns/checkpoints/NPCs so every run stays hilarious yet 100% fair and beatable.
+- **Web Audio Procedural Synth (`src/core/synth.ts`):** Zero-file Web Audio API SFX (jump, dash, phase, coin, shard, stomp, spring, checkpoint, hurt, win, UI, trap, crumble, troll) + subtle synthwave pulse loop + persisted `M` mute toggle (`decodify.muted.v1`).
 
 ### Starter UX & Engine Fixes Included
 - **One-way platform drop-through (`S` / `ArrowDown`):** Wired cleanly via collider `processCallback` on `oneways` without affecting solid floors.

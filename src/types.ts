@@ -71,6 +71,7 @@ export interface GameEvents {
   'shards:changed': { shards: number; total: number };
   'checkpoint:reached': { tx: number; ty: number };
   'ai:status': { mode: 'online' | 'offline' | 'idle'; label: string };
+  'devil:run': { seed: number; count: number };
   'level:started': {
     levelId: string;
     name: string;
