@@ -1,4 +1,5 @@
 import { SAVE_KEY } from '@/config/game';
+import type { DecryptionRank } from '@/types';
 
 /** Minimal storage interface so the save system is testable in Node. */
 export interface StorageLike {
@@ -12,7 +13,10 @@ export interface BestEntry {
   score: number;
   shards?: number;
   bestTimeMs?: number;
+  rank?: DecryptionRank;
 }
+
+const RANK_ORDER: Record<DecryptionRank, number> = { B: 1, A: 2, S: 3 };
 
 export interface SaveData {
   version: 1;
@@ -133,6 +137,12 @@ export class SaveManager {
       (t): t is number => typeof t === 'number' && Number.isFinite(t) && t > 0,
     );
     if (times.length > 0) next.bestTimeMs = Math.min(...times);
+
+    if (entry.rank || previous?.rank) {
+      const prevScore = previous?.rank ? RANK_ORDER[previous.rank] : 0;
+      const newScore = entry.rank ? RANK_ORDER[entry.rank] : 0;
+      next.rank = newScore >= prevScore ? entry.rank : previous?.rank;
+    }
 
     this.data.best[levelId] = next;
     this.persist();

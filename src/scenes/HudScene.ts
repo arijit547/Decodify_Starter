@@ -31,6 +31,7 @@ export class HudScene extends Phaser.Scene {
   private livesText!: Phaser.GameObjects.Text;
   private muteBtn!: Phaser.GameObjects.Text;
   private toast!: Phaser.GameObjects.Text;
+  private toastTimer?: Phaser.Time.TimerEvent;
   private touch?: TouchControls;
   private unsubscribers: Array<() => void> = [];
   private levelId = '';
@@ -142,16 +143,16 @@ export class HudScene extends Phaser.Scene {
       .setVisible(this.levelId === 'ai-vault');
 
     this.toast = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 74, '', {
-        fontFamily: GAME.FONT,
-        fontSize: '15px',
-        color: '#ffffff',
-        backgroundColor: '#0b1220dd',
-        padding: { x: 14, y: 8 },
+      .text(GAME.WIDTH / 2, GAME.HEIGHT - 14, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: '#e8f4ff',
+        backgroundColor: '#081120e6',
+        padding: { x: 14, y: 6 },
         align: 'center',
-        wordWrap: { width: 660 },
+        wordWrap: { width: 780 },
       })
-      .setOrigin(0.5)
+      .setOrigin(0.5, 1)
       .setDepth(DEPTH.hud)
       .setAlpha(0);
 
@@ -186,6 +187,8 @@ export class HudScene extends Phaser.Scene {
     }
 
     this.events.once('shutdown', () => {
+      this.toastTimer?.remove(false);
+      this.toastTimer = undefined;
       this.unsubscribers.forEach((off) => off());
       this.unsubscribers = [];
       this.touch?.destroy();
@@ -221,16 +224,18 @@ export class HudScene extends Phaser.Scene {
   }
 
   private showToast(text: string): void {
+    this.toastTimer?.remove(false);
+    this.toastTimer = undefined;
     this.tweens.killTweensOf(this.toast);
     this.toast.setText(text).setAlpha(0);
 
     this.tweens.add({
       targets: this.toast,
       alpha: 1,
-      duration: 180,
+      duration: 240,
       onComplete: () => {
-        this.time.delayedCall(4200, () => {
-          this.tweens.add({ targets: this.toast, alpha: 0, duration: 400 });
+        this.toastTimer = this.time.delayedCall(5200, () => {
+          this.tweens.add({ targets: this.toast, alpha: 0, duration: 480 });
         });
       },
     });

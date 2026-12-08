@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { generateVaultLevel } from '@/ai/oracle';
+import { generateVaultLevel, isAiEndpointConfigured } from '@/ai/oracle';
 import { buildProceduralFallbackLevel } from '@/ai/proceduralFallback';
 import { GAME, SCENES } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
@@ -8,7 +8,7 @@ import { synth } from '@/core/synth';
 import { registerLevel, WORLDS } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { save } from '@/systems/SaveManager';
-import type { LevelDef } from '@/types';
+import type { DecryptionRank, LevelDef } from '@/types';
 
 interface Card {
   kind: 'level' | 'ai-forge';
@@ -20,6 +20,20 @@ interface Card {
   col: number;
 }
 
+const THEME_ACCENTS: Record<string, number> = {
+  meadow: 0x5cd67d,
+  dusk: 0xe38f5c,
+  cave: 0x8f7bd8,
+  cyber: 0x36e6ff,
+  core: 0xff5ca8,
+};
+
+const RANK_COLORS: Record<DecryptionRank, { bg: string; fg: string }> = {
+  S: { bg: '#ffd166', fg: '#0b1220' },
+  A: { bg: '#36e6ff', fg: '#0b1220' },
+  B: { bg: '#ff5ca8', fg: '#ffffff' },
+};
+
 function formatTime(ms?: number): string {
   if (!ms || ms <= 0) return '--:--';
   const totalSec = ms / 1000;
@@ -29,11 +43,10 @@ function formatTime(ms?: number): string {
 }
 
 /**
- * Responsive 2-World Level Select + `[G] AI Level Forge` (`EC-07`, `REQ-M08`).
- *
- * Fixes the starter's horizontal/vertical card overflow so all 5 campaign stages
- * and the AI Vault card fit cleanly inside 960×540 with WASD/Arrow 2D navigation
- * and the preserved `U` judge unlock-all shortcut.
+ * Custom Cartridge Dashboard (`LevelSelectScene`):
+ * - Top telemetry bar (cleared sectors, total Cipher Shards, aggregate score, AI mode)
+ * - Responsive 2-World grid with theme stripes, shard diamonds, and Rank S/A/B badges
+ * - Dedicated `[G] ⚡ AI Level Forge` card + preserved `U` judge unlock-all shortcut
  */
 export class LevelSelectScene extends Phaser.Scene {
   private cards: Card[] = [];
@@ -55,40 +68,76 @@ export class LevelSelectScene extends Phaser.Scene {
     const theme = resolveTheme('cyber');
     createBackground(this, theme, GAME.WIDTH);
 
+    // --- Top Cartridge Telemetry Dashboard Bar ---
+    const allCampaign = WORLDS.flatMap((w) => w.levels);
+    let clearedCount = 0;
+    let totalShards = 0;
+    let totalScore = 0;
+    for (const lvl of allCampaign) {
+      const b = save.bestFor(lvl.id);
+      if (b) {
+        clearedCount += 1;
+        totalShards += b.shards ?? 0;
+        totalScore += b.score;
+      }
+    }
+
+    const dashBar = this.add
+      .rectangle(GAME.WIDTH / 2, 34, GAME.WIDTH - 48, 46, 0x091324, 0.9)
+      .setOrigin(0.5);
+    dashBar.setStrokeStyle(1.5, 0x36e6ff, 0.45);
+
     this.add
-      .text(GAME.WIDTH / 2, 38, 'Select Sector', {
-        fontFamily: GAME.FONT,
-        fontSize: '36px',
+      .text(40, 34, 'DECODIFY // DASHBOARD', {
+        fontFamily: GAME.MONO,
+        fontSize: '15px',
         fontStyle: 'bold',
-        color: '#ffffff',
-        stroke: '#0b1220',
-        strokeThickness: 7,
+        color: '#36e6ff',
       })
-      .setOrigin(0.5);
+      .setOrigin(0, 0.5);
 
+    const maxShards = allCampaign.length * 3;
     this.add
-      .text(GAME.WIDTH / 2, 70, 'Clear a sector to unlock the next — or press G to forge an AI Vault', {
-        fontFamily: GAME.FONT,
-        fontSize: '14px',
-        color: '#b8d7ff',
-      })
+      .text(
+        GAME.WIDTH / 2 + 12,
+        34,
+        `SECTORS ${clearedCount}/${allCampaign.length}    ·    SHARDS ♦ ${totalShards}/${maxShards}    ·    SCORE ${totalScore}`,
+        {
+          fontFamily: GAME.MONO,
+          fontSize: '13px',
+          color: '#e6f2ff',
+        },
+      )
       .setOrigin(0.5);
 
-    const rowBaseY = [174, 344];
-    const labelY = [100, 270];
+    const aiReady = isAiEndpointConfigured();
+    this.add
+      .text(GAME.WIDTH - 40, 34, aiReady ? 'AI: READY' : 'AI: OFFLINE SEED', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: aiReady ? '#0b1220' : '#ffd166',
+        backgroundColor: aiReady ? '#7ef2d0' : '#2a2238',
+        padding: { x: 8, y: 4 },
+      })
+      .setOrigin(1, 0.5);
+
+    // --- World Rows (2 Worlds + AI Forge in 2x3 Grid) ---
+    const labelY = [88, 262];
+    const rowBaseY = [166, 340];
 
     WORLDS.forEach((world, worldIndex) => {
       this.add
-        .text(GAME.WIDTH / 2, labelY[worldIndex] ?? 100 + worldIndex * 170, world.name.toUpperCase(), {
+        .text(GAME.WIDTH / 2, labelY[worldIndex] ?? 88 + worldIndex * 174, world.name.toUpperCase(), {
           fontFamily: GAME.MONO,
           fontSize: '13px',
+          fontStyle: 'bold',
           color: worldIndex === 0 ? '#7ef2d0' : '#ff8fd0',
         })
         .setOrigin(0.5);
 
-      // World 2 row includes the 2 campaign levels + the AI Level Forge card (3 slots total)
       const slotCount = worldIndex === 1 ? world.levels.length + 1 : world.levels.length;
-      const cardY = rowBaseY[worldIndex] ?? 174 + worldIndex * 170;
+      const cardY = rowBaseY[worldIndex] ?? 166 + worldIndex * 174;
 
       world.levels.forEach((level, col) => {
         this.createLevelCard(level, worldIndex, col, slotCount, cardY);
@@ -103,13 +152,13 @@ export class LevelSelectScene extends Phaser.Scene {
       .text(
         GAME.WIDTH / 2,
         444,
-        'AI Forge uses FreeLLMAPI (/llm/v1) when online and falls back to instant seeded vaults offline.',
+        'Select any unlocked sector or press G to forge a live AI / Offline Seed Neural Vault.',
         {
           fontFamily: GAME.MONO,
           fontSize: '12px',
           color: '#9fd8ff',
-          backgroundColor: '#0b1220aa',
-          padding: { x: 12, y: 6 },
+          backgroundColor: '#081120cc',
+          padding: { x: 14, y: 6 },
         },
       )
       .setOrigin(0.5);
@@ -117,15 +166,15 @@ export class LevelSelectScene extends Phaser.Scene {
     this.add
       .text(
         GAME.WIDTH / 2,
-        GAME.HEIGHT - 28,
+        GAME.HEIGHT - 22,
         'WASD / ←→↑↓  select    ENTER  play    1-5  quick    G  AI Forge    U  unlock all    M  mute    ESC  title',
-        { fontFamily: GAME.MONO, fontSize: '12px', color: '#dbe7ff' },
+        { fontFamily: GAME.MONO, fontSize: '11px', color: '#c4d8f2' },
       )
       .setOrigin(0.5);
 
     this.select(0);
 
-    // Full WASD + Arrow navigation (`DISC-04`)
+    // Navigation & shortcuts (`DISC-04`, `REQ-M08`)
     this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
     this.input.keyboard?.on('keydown-A', () => this.move(-1));
     this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
@@ -145,7 +194,6 @@ export class LevelSelectScene extends Phaser.Scene {
     });
     this.input.keyboard?.on('keydown-Z', () => this.activateSelected());
 
-    // Judge unlock-all shortcut (`REQ-M08`, must remain intact!)
     this.input.keyboard?.on('keydown-U', () => {
       if (this.forging) return;
       synth.play('checkpoint');
@@ -153,7 +201,6 @@ export class LevelSelectScene extends Phaser.Scene {
       this.scene.restart();
     });
 
-    // Discoverable <5s AI Level Forge shortcut (`REQ-B01`)
     this.input.keyboard?.on('keydown-G', () => {
       void this.triggerAiForge();
     });
@@ -189,32 +236,47 @@ export class LevelSelectScene extends Phaser.Scene {
     y: number,
   ): void {
     const unlocked = save.isUnlocked(level.id);
-    const width = 250;
-    const height = 122;
-    const gap = 26;
+    const width = 262;
+    const height = 128;
+    const gap = 24;
     const x = this.cardPositionX(col, totalCols, width, gap);
+    const accent = THEME_ACCENTS[level.theme ?? 'meadow'] ?? 0x36e6ff;
 
-    const frame = this.add.rectangle(0, 0, width, height, 0x131d2f, 0.94).setOrigin(0.5);
-    frame.setStrokeStyle(2, 0xffffff, 0.2);
+    const frame = this.add.rectangle(0, 0, width, height, 0x0f1a2c, 0.95).setOrigin(0.5);
+    frame.setStrokeStyle(2, 0xffffff, 0.18);
+
+    const topStripe = this.add
+      .rectangle(0, -height / 2 + 3, width - 4, 5, unlocked ? accent : 0x334155, unlocked ? 0.9 : 0.45)
+      .setOrigin(0.5);
 
     const number = this.add
-      .text(-width / 2 + 12, -height / 2 + 8, level.id, {
+      .text(-width / 2 + 12, -height / 2 + 13, `SECTOR ${level.id}`, {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
-        color: '#7ef2d0',
+        fontSize: '11px',
+        color: unlocked ? '#7ef2d0' : '#64748b',
       })
       .setOrigin(0, 0);
 
-    const themeTag = this.add
-      .text(width / 2 - 12, -height / 2 + 8, (level.theme ?? 'meadow').toUpperCase(), {
-        fontFamily: GAME.MONO,
-        fontSize: '11px',
-        color: '#8ba3c7',
-      })
+    const best = save.bestFor(level.id);
+    const rankStyle = best?.rank ? RANK_COLORS[best.rank] : null;
+    const rightBadge = this.add
+      .text(
+        width / 2 - 12,
+        -height / 2 + 12,
+        best?.rank ? `RANK ${best.rank}` : (level.theme ?? 'meadow').toUpperCase(),
+        {
+          fontFamily: GAME.MONO,
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: rankStyle ? rankStyle.fg : '#8ba3c7',
+          backgroundColor: rankStyle ? rankStyle.bg : undefined,
+          padding: rankStyle ? { x: 6, y: 2 } : undefined,
+        },
+      )
       .setOrigin(1, 0);
 
     const name = this.add
-      .text(0, -18, level.name, {
+      .text(0, -14, level.name, {
         fontFamily: GAME.FONT,
         fontSize: '20px',
         fontStyle: 'bold',
@@ -223,30 +285,39 @@ export class LevelSelectScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
-    const best = save.bestFor(level.id);
+    const shardCount = best?.shards ?? 0;
+    const shardVisual = '◆'.repeat(shardCount) + '◇'.repeat(Math.max(0, 3 - shardCount));
     const statsLabel = best
-      ? `♦ ${best.shards ?? 0}/3  ·  ${best.score} pts  ·  ${formatTime(best.bestTimeMs)}`
-      : 'Not cleared yet';
+      ? `${shardVisual}   ·   ${best.score} pts   ·   ${formatTime(best.bestTimeMs)}`
+      : '◇◇◇   ·   Not decrypted yet';
 
     const stats = this.add
-      .text(0, 14, statsLabel, {
+      .text(0, 16, statsLabel, {
         fontFamily: GAME.MONO,
         fontSize: '11px',
-        color: '#b9c9dd',
+        color: best ? '#a8f0ff' : '#7b8fa8',
         align: 'center',
       })
       .setOrigin(0.5);
 
     const badge = this.add
-      .text(0, height / 2 - 20, unlocked ? 'PLAY' : 'LOCKED', {
-        fontFamily: GAME.FONT,
-        fontSize: '13px',
+      .text(0, height / 2 - 20, unlocked ? '▶  LAUNCH SECTOR' : '🔒  LOCKED', {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
         fontStyle: 'bold',
         color: unlocked ? '#7ef2d0' : '#c98a8a',
       })
       .setOrigin(0.5);
 
-    const container = this.add.container(x, y, [frame, number, themeTag, name, stats, badge]);
+    const container = this.add.container(x, y, [
+      frame,
+      topStripe,
+      number,
+      rightBadge,
+      name,
+      stats,
+      badge,
+    ]);
     container.setSize(width, height);
     container.setInteractive({ useHandCursor: true });
 
@@ -261,32 +332,40 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   private createAiForgeCard(row: number, col: number, totalCols: number, y: number): void {
-    const width = 250;
-    const height = 122;
-    const gap = 26;
+    const width = 262;
+    const height = 128;
+    const gap = 24;
     const x = this.cardPositionX(col, totalCols, width, gap);
 
-    const frame = this.add.rectangle(0, 0, width, height, 0x221238, 0.96).setOrigin(0.5);
-    frame.setStrokeStyle(2, 0xff5ca8, 0.75);
+    const frame = this.add.rectangle(0, 0, width, height, 0x201136, 0.96).setOrigin(0.5);
+    frame.setStrokeStyle(2, 0xff5ca8, 0.8);
+
+    const topStripe = this.add
+      .rectangle(0, -height / 2 + 3, width - 4, 5, 0xff5ca8, 0.95)
+      .setOrigin(0.5);
 
     const tag = this.add
-      .text(-width / 2 + 12, -height / 2 + 8, 'AI BONUS', {
+      .text(-width / 2 + 12, -height / 2 + 13, 'AI BONUS TRACK', {
         fontFamily: GAME.MONO,
-        fontSize: '11px',
+        fontSize: '10px',
+        fontStyle: 'bold',
         color: '#ffd166',
       })
       .setOrigin(0, 0);
 
     const keyHint = this.add
-      .text(width / 2 - 12, -height / 2 + 8, '[G]', {
+      .text(width / 2 - 12, -height / 2 + 12, '[G]', {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
-        color: '#36e6ff',
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#0b1220',
+        backgroundColor: '#36e6ff',
+        padding: { x: 5, y: 2 },
       })
       .setOrigin(1, 0);
 
     const title = this.add
-      .text(0, -16, '⚡ AI Level Forge', {
+      .text(0, -14, '⚡ AI Level Forge', {
         fontFamily: GAME.FONT,
         fontSize: '20px',
         fontStyle: 'bold',
@@ -295,7 +374,7 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const desc = this.add
-      .text(0, 14, 'Live LLM or Offline Seed Vault', {
+      .text(0, 16, 'Live OpenAI / Offline Seed Vault', {
         fontFamily: GAME.MONO,
         fontSize: '11px',
         color: '#e0c6ff',
@@ -303,15 +382,15 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const badge = this.add
-      .text(0, height / 2 - 20, 'GENERATE & PLAY', {
-        fontFamily: GAME.FONT,
-        fontSize: '13px',
+      .text(0, height / 2 - 20, '⚡  SYNTHESIZE & PLAY', {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
         fontStyle: 'bold',
         color: '#ff8fd0',
       })
       .setOrigin(0.5);
 
-    const container = this.add.container(x, y, [frame, tag, keyHint, title, desc, badge]);
+    const container = this.add.container(x, y, [frame, topStripe, tag, keyHint, title, desc, badge]);
     container.setSize(width, height);
     container.setInteractive({ useHandCursor: true });
 
@@ -334,12 +413,19 @@ export class LevelSelectScene extends Phaser.Scene {
       card.frame.setStrokeStyle(
         active ? 3 : 2,
         active ? 0xffd166 : isForge ? 0xff5ca8 : 0xffffff,
-        active ? 0.98 : isForge ? 0.65 : 0.2,
+        active ? 0.98 : isForge ? 0.65 : 0.18,
       );
       card.frame.setFillStyle(
-        active ? (isForge ? 0x331854 : 0x1e2e48) : isForge ? 0x221238 : 0x131d2f,
+        active ? (isForge ? 0x331854 : 0x182b47) : isForge ? 0x201136 : 0x0f1a2c,
         0.96,
       );
+      this.tweens.killTweensOf(card.container);
+      this.tweens.add({
+        targets: card.container,
+        scale: active ? 1.03 : 1,
+        duration: 120,
+        ease: 'Sine.easeOut',
+      });
     });
   }
 

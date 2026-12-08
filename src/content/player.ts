@@ -136,6 +136,23 @@ export class PacketHero extends Player {
       }
     } else {
       super.update(time, delta);
+
+      // Celeste-inspired smooth jump curve:
+      // 1) Apex hang (reduced gravity near peak while jump is held) for silky mid-air control
+      // 2) Crisp asymmetric descent (slightly stronger fall gravity) for responsive landings
+      if (!this.body.blocked.down) {
+        const vy = this.body.velocity.y;
+        if (input.jumpHeld && Math.abs(vy) < 95) {
+          this.body.setGravityY(-TUNING.gravity * 0.45);
+        } else if (vy > 60) {
+          this.body.setGravityY(TUNING.gravity * 0.28);
+        } else {
+          this.body.setGravityY(0);
+        }
+      } else {
+        this.body.setGravityY(0);
+      }
+
       // Detect jump takeoff for subtle stretch + SFX hook
       const jumpingUpNow = !this.body.blocked.down && this.body.velocity.y < -TUNING.jumpVelocity * 0.8;
       if (this.wasOnGround && jumpingUpNow && !this.wasJumpingUp) {

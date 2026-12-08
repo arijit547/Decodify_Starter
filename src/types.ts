@@ -96,4 +96,5 @@ export interface RunResult {
   totalShards?: number;
   timeMs?: number;
   rank?: DecryptionRank;
+  newBest?: boolean;
 }

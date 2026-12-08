@@ -404,11 +404,19 @@ export class GameScene extends Phaser.Scene {
     this.player.body.enable = false;
 
     const rank = gameState.computeRank();
+    const prevBest = save.bestFor(this.levelDef.id);
+    const isNewBest =
+      !prevBest ||
+      gameState.score > prevBest.score ||
+      gameState.levelShards > (prevBest.shards ?? 0) ||
+      (prevBest.bestTimeMs !== undefined && Math.round(gameState.elapsedMs) < prevBest.bestTimeMs);
+
     save.recordBest(this.levelDef.id, {
       coins: gameState.levelCoins,
       score: gameState.score,
       shards: gameState.levelShards,
       bestTimeMs: Math.round(gameState.elapsedMs),
+      rank,
     });
 
     const next = nextLevel(this.levelDef.id);
@@ -425,10 +433,14 @@ export class GameScene extends Phaser.Scene {
     this.burst(this.player.x, this.player.y - 24, 0x7ef2d0, 18);
     this.cameras.main.flash(180, 255, 255, 255);
 
-    this.time.delayedCall(550, () => this.finishRun('complete', rank));
+    this.time.delayedCall(550, () => this.finishRun('complete', rank, isNewBest));
   }
 
-  private finishRun(outcome: RunResult['outcome'], rank?: RunResult['rank']): void {
+  private finishRun(
+    outcome: RunResult['outcome'],
+    rank?: RunResult['rank'],
+    newBest?: boolean,
+  ): void {
     if (this.finished && outcome === 'gameover') return;
     this.finished = true;
 
@@ -442,6 +454,7 @@ export class GameScene extends Phaser.Scene {
       totalShards: gameState.totalLevelShards,
       timeMs: Math.round(gameState.elapsedMs),
       rank,
+      newBest,
     };
 
     this.scene.stop(SCENES.HUD);

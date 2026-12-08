@@ -13,27 +13,27 @@ export const TUNING = {
   // TODO(workshop): tune these with the `~` panel, then paste your values here
   // (challenge 5).
   /** Downward acceleration, px/s². Arcade physics world gravity. */
-  gravity: 1900,
+  gravity: 1750,
   /** Terminal fall speed, px/s. */
-  maxFall: 900,
+  maxFall: 780,
 
   /** Horizontal acceleration while a direction is held, px/s². */
-  runAccel: 2400,
+  runAccel: 2600,
   /** Deceleration when no direction is held on the ground, px/s². */
-  runDecel: 3000,
-  /** Acceleration while airborne, px/s². Lower = floatier control. */
-  airAccel: 1700,
+  runDecel: 3200,
+  /** Acceleration while airborne, px/s². Higher = smoother air control. */
+  airAccel: 2150,
   /** Top running speed, px/s. */
-  maxRun: 265,
+  maxRun: 275,
 
   /** Instant upward speed applied on jump, px/s. Height ≈ v² / (2·gravity). */
-  jumpVelocity: 650,
+  jumpVelocity: 640,
   /** Multiply upward velocity by this when jump is released early. */
-  jumpCut: 0.45,
+  jumpCut: 0.48,
   /** Grace period after leaving a ledge where a jump still works, ms. */
-  coyoteMs: 110,
+  coyoteMs: 130,
   /** How early a jump press is remembered before landing, ms. */
-  jumpBufferMs: 130,
+  jumpBufferMs: 150,
 
   /** Upward speed after stomping an enemy, px/s. */
   stompBounce: 430,

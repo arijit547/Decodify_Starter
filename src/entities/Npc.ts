@@ -10,11 +10,11 @@ export interface NpcOptions {
   texture?: string;
 }
 
+const LINE_ADVANCE_COOLDOWN_MS = 3600;
+const BUBBLE_HOLD_MS = 5800;
+
 /**
- * A friendly NPC with a speech bubble.
- *
- * This is the smallest possible "my own content" example: give it a name and
- * some lines in level JSON and it is alive. See docs/CHALLENGES.md.
+ * A friendly helper / Oracle NPC with a smooth, unhurried cyber speech bubble.
  */
 export class Npc extends Phaser.Physics.Arcade.Sprite {
   declare body: Phaser.Physics.Arcade.StaticBody;
@@ -24,6 +24,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
   private lineIndex = 0;
   private nextTalkAt = 0;
   private bubble?: Phaser.GameObjects.Text;
+  private hideTimer?: Phaser.Time.TimerEvent;
   private label: Phaser.GameObjects.Text;
 
   constructor(scene: GameScene, x: number, y: number, options: NpcOptions) {
@@ -40,24 +41,24 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
 
     this.label = scene.add
       .text(x, y + 19, this.npcName, {
-        fontFamily: GAME.FONT,
+        fontFamily: GAME.MONO,
         fontSize: '11px',
-        color: '#dbe7ff',
+        color: '#7ef2d0',
+        stroke: '#0b1220',
+        strokeThickness: 3,
       })
       .setOrigin(0.5, 0)
       .setDepth(DEPTH.npcs);
 
     this.once('destroy', () => {
+      this.hideTimer?.remove(false);
       this.label.destroy();
       this.bubble?.destroy();
     });
   }
 
   /**
-   * Replace the dialogue and restart at the first line.
-   *
-   * Use this for dynamic dialogue: give the NPC fallback lines in level JSON,
-   * then swap in generated lines when (and if) they arrive. See docs/AI.md.
+   * Replace the dialogue and restart at the first line (used by AI Oracle).
    */
   setLines(lines: string[]): void {
     if (lines.length === 0) return;
@@ -65,31 +66,43 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     this.lineIndex = 0;
   }
 
-  /** Show the next line. Ignored if the player is still reading. */
+  /** Show the next line with a comfortable 3.6s reading pace. */
   talk(time: number): void {
     if (time < this.nextTalkAt) return;
-    this.nextTalkAt = time + 1200;
+    this.nextTalkAt = time + LINE_ADVANCE_COOLDOWN_MS;
 
-    const line = this.lines[this.lineIndex % this.lines.length];
+    const idx = this.lineIndex % this.lines.length;
+    const line = this.lines[idx] ?? '...';
     this.lineIndex += 1;
-    this.showBubble(line);
+    const progress = this.lines.length > 1 ? `  [${idx + 1}/${this.lines.length}]` : '';
+    this.showBubble(`${line}${progress}`);
   }
 
-  private showBubble(line: string): void {
-    this.bubble?.destroy();
+  private showBubble(text: string): void {
+    this.hideTimer?.remove(false);
+    this.hideTimer = undefined;
+
+    const prev = this.bubble;
+    if (prev) {
+      this.scene.tweens.killTweensOf(prev);
+      prev.destroy();
+    }
+
+    // Clamp horizontally so speech bubbles near level start never clip off-screen
+    const clampedX = Math.max(125, this.x);
 
     const bubble = this.scene.add
-      .text(this.x, this.y - 24, line, {
+      .text(clampedX, this.y - 26, text, {
         fontFamily: GAME.FONT,
         fontSize: '12px',
-        color: '#0d1117',
-        backgroundColor: '#f4f8ff',
-        padding: { x: 8, y: 6 },
+        color: '#eef7ff',
+        backgroundColor: '#0c172aee',
+        padding: { x: 10, y: 7 },
         align: 'center',
-        wordWrap: { width: 200 },
+        wordWrap: { width: 230 },
       })
       .setOrigin(0.5, 1)
-      .setDepth(DEPTH.npcs + 1)
+      .setDepth(DEPTH.npcs + 2)
       .setAlpha(0);
 
     this.bubble = bubble;
@@ -98,16 +111,18 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
       targets: bubble,
       alpha: 1,
       y: bubble.y - 6,
-      duration: 140,
-      ease: 'Back.easeOut',
+      duration: 280,
+      ease: 'Sine.easeOut',
     });
 
-    this.scene.time.delayedCall(3600, () => {
+    this.hideTimer = this.scene.time.delayedCall(BUBBLE_HOLD_MS, () => {
       if (this.bubble !== bubble) return;
       this.scene.tweens.add({
         targets: bubble,
         alpha: 0,
-        duration: 200,
+        y: bubble.y - 4,
+        duration: 420,
+        ease: 'Sine.easeIn',
         onComplete: () => {
           if (this.bubble === bubble) this.bubble = undefined;
           bubble.destroy();
