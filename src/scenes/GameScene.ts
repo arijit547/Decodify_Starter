@@ -19,12 +19,14 @@ import type { Npc } from '@/entities/Npc';
 import type { PhaseBlock } from '@/entities/PhaseBlock';
 import type { Player } from '@/entities/Player';
 import type { Spring } from '@/entities/Spring';
-import { getLevel, nextLevel } from '@/levels/worlds';
+import { getLevel, nextLevel, WORLDS } from '@/levels/worlds';
 import { planDevilTraps, type DevilRunPlan } from '@/systems/DevilTrapDirector';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
+import { leaderboard } from '@/systems/LeaderboardManager';
 import { LevelManager } from '@/systems/LevelManager';
 import { PhaseController } from '@/systems/PhaseSystem';
+import { profileManager } from '@/systems/ProfileManager';
 import { save } from '@/systems/SaveManager';
 import { TuningPanel } from '@/ui/TuningPanel';
 import type { LevelDef, RunResult } from '@/types';
@@ -124,9 +126,10 @@ export class GameScene extends Phaser.Scene {
     this.level = new LevelManager(this, def);
     this.level.build();
 
-    // Level Devil Mode: generate a fresh, fully randomized fair trap layout on every attempt!
+    // Level Devil Mode: generate a fresh, fully randomized physical trap layout on every attempt!
     const runSeed = Math.floor(1000 + Math.random() * 8999);
-    this.devilPlan = planDevilTraps(def, runSeed);
+    const chaos = profileManager.settings.trapChaos;
+    this.devilPlan = planDevilTraps(def, runSeed, chaos);
     for (const trap of this.devilPlan.traps) {
       const worldPos = this.level.tileToWorld(trap.tx, trap.ty);
       new DevilTrap(this, worldPos.x, worldPos.y, {
@@ -134,6 +137,11 @@ export class GameScene extends Phaser.Scene {
         dx: trap.dx,
         ceilingY: trap.ceilingY,
       });
+    }
+
+    // Stamp physical crimson X markers wherever the player died in this sector
+    for (const spot of gameState.deathSpots) {
+      this.add.image(spot.x, spot.y, TEX.deathMark).setDepth(DEPTH.hazards - 1).setAlpha(0.85);
     }
 
     const spawnTile = gameState.checkpoint ?? def.playerStart;
@@ -230,7 +238,7 @@ export class GameScene extends Phaser.Scene {
     if (input.consumePhase()) {
       this.phase.toggle();
       synth.play('phase');
-      this.cameras.main.shake(45, 0.002);
+      this.shakeCamera(45, 0.002);
     }
 
     this.player.update(time, delta);
@@ -396,16 +404,22 @@ export class GameScene extends Phaser.Scene {
     if (!this.player.hurt(beam.x, this.time.now)) return;
     synth.play('hurt');
     this.burst(this.player.x, this.player.y, 0xff3b6b, 8);
-    this.cameras.main.shake(90, 0.005);
+    this.shakeCamera(90, 0.005);
     if (!gameState.loseLife()) this.gameOver();
   }
 
   private handleDevilTrap(trap: DevilTrap): void {
+    if (trap.isLauncher) {
+      if (this.player.body.velocity.y >= -60 && trap.triggerLaunch(this.time.now)) {
+        this.player.springBounce();
+      }
+      return;
+    }
     if (!trap.isLethal) return;
     if (!this.player.hurt(trap.x, this.time.now)) return;
     synth.play('hurt');
     this.burst(this.player.x, this.player.y, 0xff3b6b, 10);
-    this.cameras.main.shake(110, 0.006);
+    this.shakeCamera(110, 0.006);
     if (!gameState.loseLife()) this.gameOver();
   }
 
@@ -423,7 +437,7 @@ export class GameScene extends Phaser.Scene {
       gameState.addScore(enemy.points);
       synth.play('stomp');
       this.burst(enemy.x, enemy.y, 0x9a6cff, 10);
-      this.cameras.main.shake(70, 0.0035);
+      this.shakeCamera(70, 0.0035);
       this.triggerHitstop(45);
       return;
     }
@@ -454,10 +468,14 @@ export class GameScene extends Phaser.Scene {
     if (this.dying || this.finished) return;
     this.dying = true;
 
+    const markY = Math.min(this.player.y, this.level.heightPx - 18);
+    gameState.recordDeathSpot(this.player.x, markY);
+    this.add.image(this.player.x, markY, TEX.deathMark).setDepth(DEPTH.hazards - 1).setAlpha(0.9);
+
     synth.play('hurt');
     this.player.kill();
     const alive = gameState.loseLife();
-    this.cameras.main.shake(140, 0.009);
+    this.shakeCamera(140, 0.009);
 
     this.time.delayedCall(780, () => {
       if (alive) {
@@ -501,6 +519,33 @@ export class GameScene extends Phaser.Scene {
     const next = nextLevel(this.levelDef.id);
     if (next) save.unlock(next.id);
 
+    // Sync live campaign progress to the local competitive leaderboard
+    const profile = profileManager.get();
+    const allLevels = WORLDS.flatMap((w) => w.levels);
+    let sectorsCleared = 0;
+    let totalShards = 0;
+    let totalScore = 0;
+    for (const lvl of allLevels) {
+      const b = save.bestFor(lvl.id);
+      if (b) {
+        sectorsCleared += 1;
+        totalShards += b.shards ?? 0;
+        totalScore += b.score;
+      }
+    }
+    leaderboard.recordPlayer({
+      name: profile.name,
+      avatarMode: profile.avatarMode,
+      avatarId: profile.avatarId,
+      customAvatarDataUrl: profile.customAvatarDataUrl,
+      score: Math.max(totalScore, gameState.score),
+      sectorsCleared,
+      shards: Math.max(totalShards, gameState.levelShards),
+      deathsDelta: gameState.deathsInLevel,
+      bestTimeMs: Math.round(gameState.elapsedMs),
+      rank,
+    });
+
     bus.emit('level:complete', {
       levelId: this.levelDef.id,
       coins: gameState.levelCoins,
@@ -532,6 +577,7 @@ export class GameScene extends Phaser.Scene {
       shards: gameState.levelShards,
       totalShards: gameState.totalLevelShards,
       timeMs: Math.round(gameState.elapsedMs),
+      deaths: gameState.deathsInLevel,
       rank,
       newBest,
     };
@@ -605,6 +651,11 @@ export class GameScene extends Phaser.Scene {
     if (this.hitstopUntil > 0) return;
     this.hitstopUntil = this.time.now + durationMs;
     this.physics.world.pause();
+  }
+
+  shakeCamera(duration: number, intensity: number): void {
+    if (!profileManager.settings.screenShake) return;
+    this.cameras.main.shake(duration, intensity);
   }
 
   burst(x: number, y: number, tint: number, quantity: number): void {

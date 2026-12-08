@@ -57,4 +57,20 @@ describe('DevilTrapDirector — fully randomized, fair Level Devil trap planner'
     const shifts = Array.from({ length: 20 }, (_, i) => planDevilTraps(level13, 500 + i).trollGoalShiftTiles);
     expect(shifts.some((dx) => dx !== 0)).toBe(true);
   });
+
+  it('spawns new physical traps (saw, launch, fakedoor) and scales trap density with TrapChaos', () => {
+    const level22 = WORLDS[1].levels[1];
+    const seenKinds = new Set<string>();
+    for (let s = 100; s < 160; s++) {
+      const plan = planDevilTraps(level22, s, 'insane');
+      plan.traps.forEach((t) => seenKinds.add(t.kind));
+    }
+    expect(seenKinds.has('saw')).toBe(true);
+    expect(seenKinds.has('launch')).toBe(true);
+    expect(seenKinds.has('fakedoor')).toBe(true);
+
+    const normal = planDevilTraps(level22, 4242, 'normal');
+    const insane = planDevilTraps(level22, 4242, 'insane');
+    expect(insane.traps.length).toBeGreaterThan(normal.traps.length);
+  });
 });

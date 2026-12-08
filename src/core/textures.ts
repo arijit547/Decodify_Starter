@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
+import { profileManager, type PlayerProfile } from '@/systems/ProfileManager';
 import { seededRandom } from '@/utils/math';
+import { drawStyledHeroSheet, loadImageFromDataUrl } from '@/utils/pixelify';
 
 /**
  * All art in the starter is **generated at runtime** with the canvas API.
@@ -38,6 +40,10 @@ export const TEX = {
   trapCrumble: 'trap-crumble',
   trapDrop: 'trap-drop',
   trapShift: 'trap-shift',
+  trapSaw: 'trap-saw',
+  trapFakeDoor: 'trap-fakedoor',
+  trapLaunch: 'trap-launch',
+  deathMark: 'death-mark',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -665,6 +671,130 @@ function drawTrapShift(ctx: Ctx): void {
   ctx.fillRect(10, 21, 12, 3);
 }
 
+function drawTrapSaw(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  const cx = 16;
+  const cy = 16;
+  // Saw teeth
+  ctx.fillStyle = '#e2e8f0';
+  ctx.strokeStyle = '#ef4444';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  const teeth = 10;
+  for (let i = 0; i < teeth * 2; i++) {
+    const angle = (i * Math.PI) / teeth;
+    const r = i % 2 === 0 ? 14 : 9.5;
+    const x = cx + Math.cos(angle) * r;
+    const y = cy + Math.sin(angle) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner metallic hub + crimson core
+  circle(ctx, cx, cy, 6.5);
+  ctx.fillStyle = '#1e293b';
+  ctx.fill();
+  circle(ctx, cx, cy, 3.2);
+  ctx.fillStyle = '#ff3b6b';
+  ctx.fill();
+}
+
+function drawTrapFakeDoor(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 48);
+  // Decoy neon portal frame looking tempting like a goal/exit
+  ctx.fillStyle = '#1b1433';
+  rounded(ctx, 4, 4, 24, 42, 4);
+  ctx.fill();
+  ctx.strokeStyle = '#34d399';
+  ctx.lineWidth = 2;
+  rounded(ctx, 4, 4, 24, 42, 4);
+  ctx.stroke();
+
+  // Glowing core + subtle devil slit
+  ctx.fillStyle = '#10b981';
+  rounded(ctx, 8, 9, 16, 34, 2);
+  ctx.fill();
+  ctx.fillStyle = '#a7f3d0';
+  ctx.fillRect(13, 13, 6, 10);
+  // Tiny red devil tell at bottom threshold
+  ctx.fillStyle = '#ff3b6b';
+  ctx.fillRect(8, 41, 16, 3);
+}
+
+function drawTrapLaunch(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  // Heavy iron housing
+  ctx.fillStyle = '#334155';
+  ctx.fillRect(3, 25, 26, 7);
+  // Pressurized glowing piston rod
+  ctx.fillStyle = '#f97316';
+  ctx.fillRect(11, 17, 10, 9);
+  ctx.fillStyle = '#fde047';
+  ctx.fillRect(14, 17, 4, 8);
+  // Crimson-amber hazard top pad
+  ctx.fillStyle = '#ef4444';
+  rounded(ctx, 2, 12, 28, 6, 2);
+  ctx.fill();
+  ctx.fillStyle = '#fde047';
+  ctx.fillRect(6, 13, 6, 2);
+  ctx.fillRect(20, 13, 6, 2);
+}
+
+function drawDeathMark(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 20, 20);
+  ctx.strokeStyle = '#ff3b6b';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(4, 4);
+  ctx.lineTo(16, 16);
+  ctx.moveTo(16, 4);
+  ctx.lineTo(4, 16);
+  ctx.stroke();
+  ctx.strokeStyle = '#ffd166';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(5, 5);
+  ctx.lineTo(15, 15);
+  ctx.moveTo(15, 5);
+  ctx.lineTo(5, 15);
+  ctx.stroke();
+}
+
+/**
+ * Redraws the live `TEX.hero` spritesheet in place using the player's current
+ * built-in avatar palette OR their uploaded 2D pixelated photo.
+ */
+export function refreshHeroAvatarTexture(
+  manager: Phaser.Textures.TextureManager,
+  profile: PlayerProfile = profileManager.get(),
+): void {
+  if (!manager.exists(TEX.hero)) return;
+  const tex = manager.get(TEX.hero) as Phaser.Textures.CanvasTexture;
+  const ctx = tex.getContext?.();
+  if (!ctx) return;
+
+  if (profile.avatarMode === 'custom' && profile.customAvatarDataUrl && typeof Image !== 'undefined') {
+    void loadImageFromDataUrl(profile.customAvatarDataUrl)
+      .then((img) => {
+        if (!manager.exists(TEX.hero)) return;
+        drawStyledHeroSheet(ctx, profile, img);
+        tex.refresh();
+      })
+      .catch(() => {
+        drawStyledHeroSheet(ctx, { ...profile, avatarMode: 'builtin' }, null);
+        tex.refresh();
+      });
+    return;
+  }
+
+  drawStyledHeroSheet(ctx, profile, null);
+  tex.refresh();
+}
+
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
@@ -683,6 +813,10 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.trapCrumble, 32, 32, drawTrapCrumble);
   makeCanvas(scene, TEX.trapDrop, 32, 32, drawTrapDrop);
   makeCanvas(scene, TEX.trapShift, 32, 32, drawTrapShift);
+  makeCanvas(scene, TEX.trapSaw, 32, 32, drawTrapSaw);
+  makeCanvas(scene, TEX.trapFakeDoor, 32, 48, drawTrapFakeDoor);
+  makeCanvas(scene, TEX.trapLaunch, 32, 32, drawTrapLaunch);
+  makeCanvas(scene, TEX.deathMark, 20, 20, drawDeathMark);
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
@@ -701,6 +835,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
     drawHero(ctx);
   });
   addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
+  refreshHeroAvatarTexture(scene.textures, profileManager.get());
 
   addStripFrames(scene, TEX.walker, 2, 32);
   addStripFrames(scene, TEX.drone, 2, 32);

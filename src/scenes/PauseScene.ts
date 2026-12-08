@@ -5,6 +5,8 @@ import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
 import { input } from '@/systems/InputManager';
 import { Button } from '@/ui/Button';
+import { isModalOpen } from '@/ui/OverlayShell';
+import { openProfileModal } from '@/ui/ProfileModal';
 
 /** High-contrast cyber pause modal running above the frozen GameScene. */
 export class PauseScene extends Phaser.Scene {
@@ -37,8 +39,8 @@ export class PauseScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay - 3);
 
     // Centered OLED Cyber Modal Card
-    const cardW = 410;
-    const cardH = 408;
+    const cardW = 420;
+    const cardH = 458;
     const card = this.add
       .rectangle(cx, cy, cardW, cardH, 0x0b1526, 0.97)
       .setOrigin(0.5)
@@ -52,9 +54,9 @@ export class PauseScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay - 1);
 
     this.add
-      .text(cx, cy - 156, 'SYSTEM PAUSED', {
+      .text(cx, cy - 184, 'SYSTEM PAUSED', {
         fontFamily: GAME.FONT,
-        fontSize: '36px',
+        fontSize: '34px',
         fontStyle: 'bold',
         color: '#ffffff',
         stroke: '#04121f',
@@ -64,7 +66,7 @@ export class PauseScene extends Phaser.Scene {
       .setDepth(DEPTH.overlay);
 
     this.add
-      .text(cx, cy - 118, `${this.levelId.toUpperCase()}  ·  ${level?.name ?? 'Active Sector'}`, {
+      .text(cx, cy - 148, `${this.levelId.toUpperCase()}  ·  ${level?.name ?? 'Active Sector'}`, {
         fontFamily: GAME.MONO,
         fontSize: '13px',
         fontStyle: 'bold',
@@ -73,10 +75,10 @@ export class PauseScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    const btnW = 330;
-    const btnH = 48;
+    const btnW = 340;
+    const btnH = 46;
 
-    const resumeBtn = new Button(this, cx, cy - 58, '▶  RESUME', {
+    const resumeBtn = new Button(this, cx, cy - 92, '▶  RESUME', {
       width: btnW,
       height: btnH,
       variant: 'primary',
@@ -84,7 +86,7 @@ export class PauseScene extends Phaser.Scene {
       onClick: () => this.resume(),
     });
 
-    const restartBtn = new Button(this, cx, cy + 6, '↻  RESTART SECTOR', {
+    const restartBtn = new Button(this, cx, cy - 32, '↻  RESTART SECTOR', {
       width: btnW,
       height: btnH,
       variant: 'secondary',
@@ -92,7 +94,15 @@ export class PauseScene extends Phaser.Scene {
       onClick: () => this.restart(),
     });
 
-    this.soundBtn = new Button(this, cx, cy + 70, this.soundLabel(), {
+    const settingsBtn = new Button(this, cx, cy + 28, '◈  PROFILE & SETTINGS', {
+      width: btnW,
+      height: btnH,
+      variant: 'accent',
+      hotkey: 'O',
+      onClick: () => this.openSettings(),
+    });
+
+    this.soundBtn = new Button(this, cx, cy + 88, this.soundLabel(), {
       width: btnW,
       height: btnH,
       variant: synth.muted ? 'secondary' : 'success',
@@ -100,7 +110,7 @@ export class PauseScene extends Phaser.Scene {
       onClick: () => this.toggleAudio(),
     });
 
-    const quitBtn = new Button(this, cx, cy + 134, '✕  QUIT TO DASHBOARD', {
+    const quitBtn = new Button(this, cx, cy + 148, '✕  QUIT TO DASHBOARD', {
       width: btnW,
       height: btnH,
       variant: 'danger',
@@ -108,17 +118,18 @@ export class PauseScene extends Phaser.Scene {
       onClick: () => this.quit(),
     });
 
-    this.buttons = [resumeBtn, restartBtn, this.soundBtn, quitBtn];
+    this.buttons = [resumeBtn, restartBtn, settingsBtn, this.soundBtn, quitBtn];
     this.actions = [
       () => this.resume(),
       () => this.restart(),
+      () => this.openSettings(),
       () => this.toggleAudio(),
       () => this.quit(),
     ];
     this.updateSelection(0);
 
     this.add
-      .text(cx, cy + 184, '↑/↓  select    ENTER  confirm    P  resume', {
+      .text(cx, cy + 200, '↑/↓  select    ENTER  confirm    O  settings    P  resume', {
         fontFamily: GAME.MONO,
         fontSize: '11px',
         color: '#94b8db',
@@ -126,16 +137,39 @@ export class PauseScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    this.input.keyboard?.on('keydown-ESC', () => this.resume());
-    this.input.keyboard?.on('keydown-P', () => this.resume());
-    this.input.keyboard?.on('keydown-R', () => this.restart());
-    this.input.keyboard?.on('keydown-M', () => this.toggleAudio());
-    this.input.keyboard?.on('keydown-Q', () => this.quit());
-    this.input.keyboard?.on('keydown-UP', () => this.moveSelection(-1));
-    this.input.keyboard?.on('keydown-W', () => this.moveSelection(-1));
-    this.input.keyboard?.on('keydown-DOWN', () => this.moveSelection(1));
-    this.input.keyboard?.on('keydown-S', () => this.moveSelection(1));
-    this.input.keyboard?.on('keydown-ENTER', () => this.actions[this.selected]?.());
+    this.input.keyboard?.on('keydown-ESC', () => {
+      if (!isModalOpen()) this.resume();
+    });
+    this.input.keyboard?.on('keydown-P', () => {
+      if (!isModalOpen()) this.resume();
+    });
+    this.input.keyboard?.on('keydown-R', () => {
+      if (!isModalOpen()) this.restart();
+    });
+    this.input.keyboard?.on('keydown-O', () => {
+      if (!isModalOpen()) this.openSettings();
+    });
+    this.input.keyboard?.on('keydown-M', () => {
+      if (!isModalOpen()) this.toggleAudio();
+    });
+    this.input.keyboard?.on('keydown-Q', () => {
+      if (!isModalOpen()) this.quit();
+    });
+    this.input.keyboard?.on('keydown-UP', () => {
+      if (!isModalOpen()) this.moveSelection(-1);
+    });
+    this.input.keyboard?.on('keydown-W', () => {
+      if (!isModalOpen()) this.moveSelection(-1);
+    });
+    this.input.keyboard?.on('keydown-DOWN', () => {
+      if (!isModalOpen()) this.moveSelection(1);
+    });
+    this.input.keyboard?.on('keydown-S', () => {
+      if (!isModalOpen()) this.moveSelection(1);
+    });
+    this.input.keyboard?.on('keydown-ENTER', () => {
+      if (!isModalOpen()) this.actions[this.selected]?.();
+    });
   }
 
   private soundLabel(): string {
@@ -150,6 +184,13 @@ export class PauseScene extends Phaser.Scene {
   private updateSelection(index: number): void {
     this.selected = (index + this.buttons.length) % this.buttons.length;
     this.buttons.forEach((btn, i) => btn.setSelected(i === this.selected));
+  }
+
+  private openSettings(): void {
+    openProfileModal(this.game, () => {
+      this.soundBtn.setLabel(this.soundLabel());
+      this.soundBtn.setVariant(synth.muted ? 'secondary' : 'success');
+    });
   }
 
   private toggleAudio(): void {

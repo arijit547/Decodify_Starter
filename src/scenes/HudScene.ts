@@ -6,6 +6,7 @@ import { synth } from '@/core/synth';
 import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
+import { profileManager } from '@/systems/ProfileManager';
 import { TouchControls } from '@/ui/TouchControls';
 
 function formatTimer(ms: number): string {
@@ -30,6 +31,7 @@ export class HudScene extends Phaser.Scene {
   private phasePill!: Phaser.GameObjects.Text;
   private aiBadge!: Phaser.GameObjects.Text;
   private devilBadge!: Phaser.GameObjects.Text;
+  private playerTag!: Phaser.GameObjects.Text;
   private livesText!: Phaser.GameObjects.Text;
   private muteBg!: Phaser.GameObjects.Rectangle;
   private muteLabel!: Phaser.GameObjects.Text;
@@ -214,7 +216,7 @@ export class HudScene extends Phaser.Scene {
 
     const initialDevilText =
       data.devilSeed && data.devilCount !== undefined
-        ? `▲ DEVIL #${data.devilSeed} · ${data.devilCount} RANDOM TRAPS`
+        ? `▲ DEVIL #${data.devilSeed} · ${data.devilCount} TRAPS`
         : '▲ DEVIL TRAPS: RANDOM';
     this.devilBadge = this.add
       .text(GAME.WIDTH - 14, 64, initialDevilText, {
@@ -227,6 +229,19 @@ export class HudScene extends Phaser.Scene {
       })
       .setOrigin(1, 0)
       .setDepth(DEPTH.hud);
+
+    this.playerTag = this.add
+      .text(14, this.levelId === 'ai-vault' ? 90 : 64, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#bae6fd',
+        backgroundColor: '#071326e6',
+        padding: { x: 8, y: 4 },
+      })
+      .setOrigin(0, 0)
+      .setDepth(DEPTH.hud);
+    this.refreshPlayerTag();
 
     this.toast = this.add
       .text(GAME.WIDTH / 2, GAME.HEIGHT - 14, '', {
@@ -258,8 +273,13 @@ export class HudScene extends Phaser.Scene {
           .setVisible(true);
       }),
       bus.on('devil:run', ({ seed, count }) => {
-        this.devilBadge.setText(`▲ DEVIL #${seed} · ${count} RANDOM TRAPS`);
+        this.devilBadge.setText(`▲ DEVIL #${seed} · ${count} TRAPS`);
       }),
+      bus.on('profile:changed', () => {
+        this.refreshPlayerTag();
+        this.refreshMuteButton();
+      }),
+      bus.on('deaths:changed', () => this.refreshPlayerTag()),
       bus.on('toast', ({ text }) => {
         if (text) this.showToast(text);
       }),
@@ -304,6 +324,13 @@ export class HudScene extends Phaser.Scene {
     } else {
       this.phasePill.setText('[1] MAGENTA').setBackgroundColor('#f43f8e').setColor('#ffffff');
     }
+  }
+
+  private refreshPlayerTag(): void {
+    const chaos = profileManager.settings.trapChaos.toUpperCase();
+    this.playerTag.setText(
+      `ID: ${profileManager.name}  ·  DEATHS: ${gameState.deathsInLevel}  ·  ${chaos}`,
+    );
   }
 
   private refreshMuteButton(): void {

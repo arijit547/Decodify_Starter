@@ -72,6 +72,8 @@ export interface GameEvents {
   'checkpoint:reached': { tx: number; ty: number };
   'ai:status': { mode: 'online' | 'offline' | 'idle'; label: string };
   'devil:run': { seed: number; count: number };
+  'profile:changed': { name: string; avatarMode: 'builtin' | 'custom'; avatarId: string };
+  'deaths:changed': { deaths: number };
   'level:started': {
     levelId: string;
     name: string;
@@ -96,6 +98,7 @@ export interface RunResult {
   shards?: number;
   totalShards?: number;
   timeMs?: number;
+  deaths?: number;
   rank?: DecryptionRank;
   newBest?: boolean;
 }

@@ -37,6 +37,7 @@ function detectStorage(): StorageLike | null {
 export class SoundSynth {
   private ctx: AudioContext | null = null;
   private isMuted = false;
+  private musicAllowed = true;
   private musicTimer: ReturnType<typeof setInterval> | null = null;
   private step = 0;
 
@@ -50,6 +51,31 @@ export class SoundSynth {
 
   get muted(): boolean {
     return this.isMuted;
+  }
+
+  get musicEnabled(): boolean {
+    return this.musicAllowed;
+  }
+
+  setMuted(muted: boolean): void {
+    this.isMuted = muted;
+    try {
+      this.storage?.setItem(MUTE_KEY, this.isMuted ? '1' : '0');
+    } catch {
+      // Ignore private browsing quota errors (`EC-10`).
+    }
+    if (this.isMuted) {
+      this.stopMusic();
+    } else {
+      this.unlock();
+    }
+  }
+
+  setMusicEnabled(enabled: boolean): void {
+    this.musicAllowed = enabled;
+    if (!enabled) {
+      this.stopMusic();
+    }
   }
 
   toggleMute(): boolean {
@@ -139,12 +165,12 @@ export class SoundSynth {
   }
 
   startMusic(): void {
-    if (this.isMuted || this.musicTimer !== null) return;
+    if (this.isMuted || !this.musicAllowed || this.musicTimer !== null) return;
     if (typeof window === 'undefined') return;
     const bassNotes = [110, 110, 146.83, 130.81, 110, 110, 164.81, 146.83];
 
     this.musicTimer = setInterval(() => {
-      if (this.isMuted) return;
+      if (this.isMuted || !this.musicAllowed) return;
       const ctx = this.ensureContext();
       if (!ctx || ctx.state !== 'running') return;
       const freq = bassNotes[this.step % bassNotes.length] ?? 110;

@@ -8,8 +8,11 @@ import { synth } from '@/core/synth';
 import { TEX } from '@/core/textures';
 import { getLevel, nextLevel } from '@/levels/worlds';
 import { gameState } from '@/systems/GameState';
+import { profileManager } from '@/systems/ProfileManager';
 import { save } from '@/systems/SaveManager';
 import { Button } from '@/ui/Button';
+import { openLeaderboardModal } from '@/ui/LeaderboardModal';
+import { isModalOpen } from '@/ui/OverlayShell';
 import type { DecryptionRank, RunResult } from '@/types';
 
 const RANK_THEME: Record<DecryptionRank, { hex: number; css: string; label: string }> = {
@@ -169,11 +172,15 @@ export class ResultScene extends Phaser.Scene {
 
     const rows = complete
       ? [
-          `CLEAR TIME   ${formatRunTime(data.timeMs)}`,
-          `COINS        ${data.coins}`,
-          `INTEGRITY    ${'♥'.repeat(data.lives)}${'♡'.repeat(Math.max(0, 3 - data.lives))}`,
+          `RUNNER       ${profileManager.name}`,
+          `CLEAR TIME   ${formatRunTime(data.timeMs)}   ·   DEATHS ${data.deaths ?? 0}`,
+          `COINS        ${data.coins}   ·   INTEGRITY ${'♥'.repeat(data.lives)}${'♡'.repeat(Math.max(0, 3 - data.lives))}`,
         ]
-      : [`COINS        ${data.coins}`, `INTEGRITY    ♡♡♡`];
+      : [
+          `RUNNER       ${profileManager.name}`,
+          `COINS        ${data.coins}   ·   DEATHS ${data.deaths ?? 0}`,
+          `INTEGRITY    ♡♡♡`,
+        ];
 
     this.add
       .text(leftX, topY + 114, rows.join('\n'), {
@@ -271,41 +278,59 @@ export class ResultScene extends Phaser.Scene {
     // --- Bottom High-Contrast Action Buttons ---
     const btnY = 434;
     if (isAiVault) {
-      new Button(this, GAME.WIDTH / 2 - 150, btnY, '◆  FORGE NEW VAULT', {
-        width: 280,
+      new Button(this, GAME.WIDTH / 2 - 224, btnY, '◆  FORGE NEW VAULT', {
+        width: 248,
         height: 50,
         variant: 'accent',
         hotkey: 'G',
+        fontSize: '15px',
         onClick: () => void this.forgeNextVault(),
       });
-      new Button(this, GAME.WIDTH / 2 + 150, btnY, '◈  DASHBOARD', {
-        width: 240,
+      new Button(this, GAME.WIDTH / 2 + 22, btnY, '★  LEADERBOARD', {
+        width: 204,
         height: 50,
         variant: 'secondary',
+        hotkey: 'L',
+        fontSize: '15px',
+        onClick: () => openLeaderboardModal(this.game),
+      });
+      new Button(this, GAME.WIDTH / 2 + 244, btnY, '◈  DASHBOARD', {
+        width: 196,
+        height: 50,
+        variant: 'primary',
         hotkey: 'ESC',
+        fontSize: '15px',
         onClick: () => this.toSelect(),
       });
     } else if (complete && next) {
-      new Button(this, GAME.WIDTH / 2 - 196, btnY, `▶  NEXT: ${next.name}`, {
-        width: 290,
+      new Button(this, GAME.WIDTH / 2 - 252, btnY, `▶  NEXT: ${next.name}`, {
+        width: 256,
         height: 50,
         variant: 'primary',
         hotkey: 'ENTER',
-        fontSize: '16px',
+        fontSize: '15px',
         onClick: () => this.startNext(next.id),
       });
-      new Button(this, GAME.WIDTH / 2 + 52, btnY, '↻  RETRY', {
-        width: 170,
+      new Button(this, GAME.WIDTH / 2 - 26, btnY, '↻  RETRY', {
+        width: 158,
         height: 50,
         variant: 'secondary',
         hotkey: 'R',
-        fontSize: '16px',
+        fontSize: '15px',
         onClick: () => this.retry(),
       });
-      new Button(this, GAME.WIDTH / 2 + 248, btnY, '◈  DASHBOARD', {
-        width: 192,
+      new Button(this, GAME.WIDTH / 2 + 150, btnY, '★  RANKS', {
+        width: 158,
         height: 50,
         variant: 'accent',
+        hotkey: 'L',
+        fontSize: '15px',
+        onClick: () => openLeaderboardModal(this.game),
+      });
+      new Button(this, GAME.WIDTH / 2 + 324, btnY, '◈  HOME', {
+        width: 156,
+        height: 50,
+        variant: 'secondary',
         hotkey: 'ESC',
         fontSize: '15px',
         onClick: () => this.toSelect(),
@@ -313,27 +338,37 @@ export class ResultScene extends Phaser.Scene {
     } else {
       new Button(
         this,
-        GAME.WIDTH / 2 - 138,
+        GAME.WIDTH / 2 - 224,
         btnY,
         complete ? '◈  DASHBOARD' : '↻  TRY AGAIN',
         {
-          width: 248,
+          width: 218,
           height: 50,
           variant: 'primary',
           hotkey: complete ? 'ENTER' : 'R',
+          fontSize: '15px',
           onClick: () => (complete ? this.toSelect() : this.retry()),
         },
       );
+      new Button(this, GAME.WIDTH / 2, btnY, '★  LEADERBOARD', {
+        width: 204,
+        height: 50,
+        variant: 'accent',
+        hotkey: 'L',
+        fontSize: '15px',
+        onClick: () => openLeaderboardModal(this.game),
+      });
       new Button(
         this,
-        GAME.WIDTH / 2 + 138,
+        GAME.WIDTH / 2 + 224,
         btnY,
-        complete ? '↻  RETRY SECTOR' : '◈  DASHBOARD',
+        complete ? '↻  RETRY' : '◈  DASHBOARD',
         {
-          width: 248,
+          width: 218,
           height: 50,
           variant: 'secondary',
           hotkey: complete ? 'R' : 'ESC',
+          fontSize: '15px',
           onClick: () => (complete ? this.retry() : this.toSelect()),
         },
       );
@@ -344,23 +379,33 @@ export class ResultScene extends Phaser.Scene {
         GAME.WIDTH / 2,
         GAME.HEIGHT - 22,
         complete && next
-          ? 'ENTER  next sector      R  retry      ESC  dashboard'
+          ? 'ENTER  next sector    R  retry    L  leaderboard    ESC  dashboard'
           : isAiVault
-            ? 'G  forge new vault      R  retry      ENTER / ESC  dashboard'
-            : 'ENTER / ESC  dashboard      R  retry',
+            ? 'G  forge new vault    R  retry    L  leaderboard    ENTER / ESC  dashboard'
+            : 'ENTER / ESC  dashboard    R  retry    L  leaderboard',
         { fontFamily: GAME.MONO, fontSize: '12px', color: '#b4cbe5' },
       )
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
     this.input.keyboard?.on('keydown-ENTER', () => {
+      if (isModalOpen()) return;
       if (complete && next) this.startNext(next.id);
       else this.toSelect();
     });
-    this.input.keyboard?.on('keydown-ESC', () => this.toSelect());
-    this.input.keyboard?.on('keydown-R', () => this.retry());
+    this.input.keyboard?.on('keydown-ESC', () => {
+      if (!isModalOpen()) this.toSelect();
+    });
+    this.input.keyboard?.on('keydown-R', () => {
+      if (!isModalOpen()) this.retry();
+    });
+    this.input.keyboard?.on('keydown-L', () => {
+      if (!isModalOpen()) openLeaderboardModal(this.game);
+    });
     if (isAiVault) {
-      this.input.keyboard?.on('keydown-G', () => void this.forgeNextVault());
+      this.input.keyboard?.on('keydown-G', () => {
+        if (!isModalOpen()) void this.forgeNextVault();
+      });
     }
   }
 

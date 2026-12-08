@@ -1,14 +1,32 @@
 import { kindForChar } from '@/data/legend';
+import type { TrapChaos } from '@/systems/ProfileManager';
 import { seededRandom } from '@/utils/math';
 import type { LevelDef } from '@/types';
 
-export type DevilTrapKind = 'popspike' | 'crumble' | 'drop' | 'shift';
+/**
+ * 100% physical Level Devil traps:
+ * - `popspike`: hidden floor spikes popping up
+ * - `crumble`: fake solid floor shattering into a hazard
+ * - `drop`: spiked ceiling crusher slamming down
+ * - `shift`: sliding physical ambush block
+ * - `saw`: spinning physical buzzsaw chasing along the floor
+ * - `fakedoor`: decoy glowing exit portal that snaps into spikes
+ * - `launch`: hidden pressurized piston pad catapulting the player upward
+ */
+export type DevilTrapKind =
+  | 'popspike'
+  | 'crumble'
+  | 'drop'
+  | 'shift'
+  | 'saw'
+  | 'fakedoor'
+  | 'launch';
 
 export interface DevilTrapPlan {
   kind: DevilTrapKind;
   tx: number;
   ty: number;
-  /** Horizontal slide direction in tiles for `shift` traps (-2 or +2). */
+  /** Horizontal slide/chase direction in tiles for `shift` / `saw`. */
   dx?: number;
   /** Spawn ceiling row for `drop` ceiling crushers. */
   ceilingY?: number;
@@ -30,13 +48,20 @@ const TRAP_COUNTS: Record<string, number> = {
   'ai-vault': 6,
 };
 
+const CHAOS_MULTIPLIER: Record<TrapChaos, number> = {
+  normal: 0.75,
+  devil: 1.0,
+  insane: 1.45,
+};
+
 /**
- * Generates a fresh, fully randomized—yet 100% fair and un-softlockable—set of
- * Level Devil surprise traps tailored to the stage's real tile geometry.
+ * Generates a fresh, fully randomized—yet 100% fair, physical, and un-softlockable—
+ * set of Level Devil traps tailored to the stage's real tile geometry.
  */
 export function planDevilTraps(
   def: LevelDef,
   seed = Math.floor(1000 + Math.random() * 8999),
+  chaos: TrapChaos = 'devil',
 ): DevilRunPlan {
   const safeSeed = Math.abs(Math.floor(seed)) || 1337;
   const rand = seededRandom(safeSeed);
@@ -71,7 +96,7 @@ export function planDevilTraps(
     protectedZones.some((z) => Math.abs(tx - z.x) <= z.radius);
 
   // Collect all valid flat solid floor columns with at least 2 empty tiles headroom
-  const candidates: Array<{ tx: number; ty: number; hasHighCeiling: boolean }> = [];
+  const candidates: Array<{ tx: number; ty: number; hasHighCeiling: boolean; flatRun: boolean }> = [];
   for (let x = 2; x < width - 2; x++) {
     if (isProtected(x)) continue;
     for (let y = 3; y < height - 1; y++) {
@@ -80,7 +105,6 @@ export function planDevilTraps(
       const above = kindAt(x, y - 1);
       if (below !== 'solid' || here !== null || above !== null) continue;
 
-      // Avoid placing right next to spikes/springs on the same row
       const leftKind = kindAt(x - 1, y);
       const rightKind = kindAt(x + 1, y);
       if (leftKind === 'spike' || leftKind === 'spring' || rightKind === 'spike' || rightKind === 'spring') {
@@ -93,8 +117,13 @@ export function planDevilTraps(
         kindAt(x, y - 3) === null &&
         kindAt(x, y - 4) === null;
 
-      candidates.push({ tx: x, ty: y, hasHighCeiling });
-      break; // one candidate per column
+      const flatRun =
+        kindAt(x - 1, y + 1) === 'solid' &&
+        kindAt(x + 1, y + 1) === 'solid' &&
+        kindAt(x + 2, y + 1) === 'solid';
+
+      candidates.push({ tx: x, ty: y, hasHighCeiling, flatRun });
+      break;
     }
   }
 
@@ -104,28 +133,37 @@ export function planDevilTraps(
     [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
   }
 
-  const targetCount = TRAP_COUNTS[def.id] ?? 5;
+  const baseCount = TRAP_COUNTS[def.id] ?? 5;
+  const targetCount = Math.max(2, Math.round(baseCount * CHAOS_MULTIPLIER[chaos]));
+  const minSpacing = chaos === 'insane' ? 3 : 4;
   const chosen: DevilTrapPlan[] = [];
   const usedCols: number[] = [];
+  let hasFakeDoor = false;
 
   for (const cand of candidates) {
     if (chosen.length >= targetCount) break;
-    // Enforce >= 4 tile horizontal spacing so traps never stack into an impossible wall
-    if (usedCols.some((c) => Math.abs(c - cand.tx) < 4)) continue;
+    if (usedCols.some((c) => Math.abs(c - cand.tx) < minSpacing)) continue;
 
-    // Pick randomized trap kind based on local geometry
     const roll = rand();
     let kind: DevilTrapKind;
     let dx: number | undefined;
     let ceilingY: number | undefined;
 
-    if (roll < 0.30) {
+    if (roll < 0.21) {
       kind = 'popspike';
-    } else if (roll < 0.56) {
+    } else if (roll < 0.39) {
       kind = 'crumble';
-    } else if (roll < 0.80 && cand.hasHighCeiling) {
+    } else if (roll < 0.54 && cand.hasHighCeiling) {
       kind = 'drop';
       ceilingY = Math.max(2, cand.ty - 4);
+    } else if (roll < 0.68 && cand.flatRun) {
+      kind = 'saw';
+      dx = rand() < 0.5 ? 5 : -5;
+    } else if (roll < 0.80 && cand.hasHighCeiling) {
+      kind = 'launch';
+    } else if (roll < 0.89 && !hasFakeDoor && def.id !== '1-1' && cand.tx > width * 0.35 && cand.tx < width * 0.8) {
+      kind = 'fakedoor';
+      hasFakeDoor = true;
     } else {
       kind = 'shift';
       const canRight = kindAt(cand.tx + 2, cand.ty + 1) === 'solid' && kindAt(cand.tx + 2, cand.ty) === null;
@@ -142,7 +180,7 @@ export function planDevilTraps(
 
   // Cheeky Level Devil Troll Goal Shift (disabled on 1-1 for smooth onboarding & smoke tests)
   let trollGoalShiftTiles = 0;
-  if (def.id !== '1-1' && goalObj && rand() < 0.6) {
+  if (def.id !== '1-1' && goalObj && rand() < 0.65) {
     const gx = Math.floor(goalObj.x);
     const gy = Math.floor(goalObj.y);
     const canShiftLeft =

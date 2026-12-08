@@ -25,6 +25,7 @@ class GameState {
   totalLevelShards = 0;
   elapsedMs = 0;
   deathsInLevel = 0;
+  deathSpots: Array<{ x: number; y: number }> = [];
   currentLevelId = '';
   checkpoint: TilePoint | null = null;
   collectedShardIds = new Set<string>();
@@ -78,6 +79,7 @@ class GameState {
     this.totalLevelShards = totalShards;
     this.elapsedMs = 0;
     this.deathsInLevel = 0;
+    this.deathSpots = [];
     this.checkpoint = null;
     this.collectedShardIds.clear();
     this.levelStartSnapshot = this.takeSnapshot();
@@ -120,9 +122,16 @@ class GameState {
     return true;
   }
 
+  /** Record a physical death coordinate so GameScene can stamp crimson X markers. */
+  recordDeathSpot(x: number, y: number): void {
+    this.deathSpots.push({ x, y });
+    if (this.deathSpots.length > 24) this.deathSpots.shift();
+  }
+
   /** Roll back post-checkpoint earnings on death so players cannot farm score. */
   restoreOnDeath(): void {
     this.deathsInLevel += 1;
+    bus.emit('deaths:changed', { deaths: this.deathsInLevel });
     this.applySnapshot(this.checkpointSnapshot ?? this.levelStartSnapshot);
   }
 

@@ -15,17 +15,40 @@ export interface DevilTrapOptions {
 type TrapPhase = 'armed' | 'telegraph' | 'active' | 'cooldown';
 
 const TAUNTS: Record<DevilTrapKind, string> = {
-  popspike: '😈 LEVEL DEVIL: Surprise pop-up spike!',
-  crumble: '😈 LEVEL DEVIL: Fake floor shattered!',
-  drop: '😈 LEVEL DEVIL: Watch out above!',
-  shift: '😈 LEVEL DEVIL: Sliding ambush block!',
+  popspike: 'TRAP: Hidden pop-up floor spikes!',
+  crumble: 'TRAP: Fake ground shattered beneath you!',
+  drop: 'TRAP: Ceiling crusher incoming!',
+  shift: 'TRAP: Sliding iron ambush block!',
+  saw: 'TRAP: Chasing buzzsaw unleashed — JUMP!',
+  fakedoor: 'TRAP: Decoy portal! That was a spike trap!',
+  launch: 'TRAP: Pressurized floor piston launched you!',
 };
 
+function textureForKind(kind: DevilTrapKind): string {
+  switch (kind) {
+    case 'crumble':
+      return TEX.trapCrumble;
+    case 'drop':
+      return TEX.trapDrop;
+    case 'shift':
+      return TEX.trapShift;
+    case 'saw':
+      return TEX.trapSaw;
+    case 'fakedoor':
+      return TEX.trapFakeDoor;
+    case 'launch':
+      return TEX.trapLaunch;
+    default:
+      return TEX.trapPop;
+  }
+}
+
 /**
- * Reactive Level Devil–style surprise trap (`popspike`, `crumble`, `drop`, `shift`).
+ * Reactive 100% physical Level Devil–style surprise trap:
+ * `popspike`, `crumble`, `drop`, `shift`, `saw`, `fakedoor`, `launch`.
  *
- * Uses pause-safe `delta` accumulation (`EC-06`) and always gives a fair `150–260ms`
- * telegraph shake/flash so sharp players can Jump or Packet Dash right past it!
+ * Uses pause-safe `delta` accumulation (`EC-06`) and always provides a clear
+ * physical telegraph (`140–260ms`) so alert players can Jump or Packet Dash!
  */
 export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
   declare body: Phaser.Physics.Arcade.Body;
@@ -41,22 +64,17 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
   private timerMs = 0;
   private lethal = false;
   private taunted = false;
+  private launchCooldownUntil = 0;
 
   constructor(scene: GameScene, x: number, y: number, options: DevilTrapOptions) {
     const startY =
       options.kind === 'drop' && options.ceilingY !== undefined
         ? options.ceilingY * GAME.TILE_SIZE + GAME.TILE_SIZE / 2
-        : y;
-    const texture =
-      options.kind === 'crumble'
-        ? TEX.trapCrumble
-        : options.kind === 'drop'
-          ? TEX.trapDrop
-          : options.kind === 'shift'
-            ? TEX.trapShift
-            : TEX.trapPop;
+        : options.kind === 'fakedoor'
+          ? y - 8
+          : y;
 
-    super(scene, x, startY, texture);
+    super(scene, x, startY, textureForKind(options.kind));
     this.kind = options.kind;
     this.gameScene = scene;
     this.homeX = x;
@@ -69,8 +87,17 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
     this.setDepth(DEPTH.hazards + 2);
     this.body.setAllowGravity(false);
     this.body.setImmovable(true);
-    this.body.setSize(22, 20);
-    this.body.setOffset(5, 10);
+
+    if (options.kind === 'fakedoor') {
+      this.body.setSize(22, 36);
+      this.body.setOffset(5, 8);
+    } else if (options.kind === 'saw') {
+      this.body.setSize(22, 22);
+      this.body.setOffset(5, 5);
+    } else {
+      this.body.setSize(22, 20);
+      this.body.setOffset(5, 10);
+    }
 
     scene.groups.devilTraps.add(this);
     this.resetVisuals();
@@ -80,29 +107,65 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
     return this.lethal && this.active;
   }
 
+  get isLauncher(): boolean {
+    return this.kind === 'launch' && this.active;
+  }
+
+  /** Physical piston launch reaction (non-lethal surprise knockup). */
+  triggerLaunch(now: number): boolean {
+    if (this.kind !== 'launch' || now < this.launchCooldownUntil) return false;
+    this.launchCooldownUntil = now + 700;
+    this.phase = 'active';
+    this.timerMs = 0;
+    this.setAlpha(1);
+    this.setScale(1, 1.35);
+    this.y = this.floorY - 4;
+    synth.play('spring');
+    this.gameScene.burst(this.x, this.y, 0xf97316, 10);
+    this.gameScene.shakeCamera(75, 0.004);
+    if (!this.taunted) {
+      this.taunted = true;
+      bus.emit('toast', { text: TAUNTS.launch });
+    }
+    return true;
+  }
+
   private resetVisuals(): void {
     this.phase = 'armed';
     this.timerMs = 0;
     this.lethal = false;
     this.setPosition(this.homeX, this.homeY);
+    this.setAngle(0);
+    this.setTexture(textureForKind(this.kind));
     this.clearTint();
 
     if (this.kind === 'popspike') {
-      // Nearly hidden flat seam until approached!
       this.setAlpha(0.28);
       this.setScale(1, 0.25);
       this.y = this.homeY + 12;
     } else if (this.kind === 'crumble') {
-      // Looks like an innocent ground patch slightly protruding
       this.setAlpha(0.95);
       this.setScale(1, 1);
       this.y = this.homeY + 14;
     } else if (this.kind === 'drop') {
-      this.setAlpha(0.92);
+      this.setAlpha(0.94);
       this.setScale(1, 1);
+    } else if (this.kind === 'saw') {
+      // Sits slightly buried in the track until triggered
+      this.setAlpha(0.6);
+      this.setScale(0.75, 0.75);
+      this.y = this.floorY + 10;
+    } else if (this.kind === 'fakedoor') {
+      this.setAlpha(0.98);
+      this.setScale(1, 1);
+    } else if (this.kind === 'launch') {
+      // Disguised flush with the floor until stepped on
+      this.setAlpha(0.62);
+      this.setScale(1, 0.45);
+      this.y = this.floorY + 10;
     } else {
-      // `shift` hazard sits quietly until you jump near it
-      this.setAlpha(0.92);
+      // `shift` block
+      this.setAlpha(0.94);
       this.setScale(0.9, 0.9);
       this.lethal = true;
     }
@@ -122,12 +185,14 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
         (this.kind === 'popspike' && dx < 62 && Math.abs(dy) < 58) ||
         (this.kind === 'crumble' && dx < 46 && Math.abs(player.y - this.floorY) < 42) ||
         (this.kind === 'drop' && dx < 52 && dy > 0 && dy < 200) ||
-        (this.kind === 'shift' && dx < 88 && Math.abs(dy) < 76);
+        (this.kind === 'shift' && dx < 88 && Math.abs(dy) < 76) ||
+        (this.kind === 'saw' && dx < 120 && Math.abs(player.y - this.floorY) < 64) ||
+        (this.kind === 'fakedoor' && dx < 44 && Math.abs(dy) < 56);
 
       if (triggered) {
         this.phase = 'telegraph';
         this.timerMs = 0;
-        synth.play(this.kind === 'crumble' ? 'crumble' : 'trap');
+        synth.play(this.kind === 'crumble' ? 'crumble' : this.kind === 'fakedoor' ? 'troll' : 'trap');
         if (!this.taunted) {
           this.taunted = true;
           bus.emit('toast', { text: TAUNTS[this.kind] });
@@ -142,9 +207,22 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
       const shake = Math.sin(this.timerMs * 0.14) * 3;
       this.x = this.homeX + shake;
       this.setTint(0xffd166);
+      if (this.kind === 'saw') {
+        this.angle += dt * 0.55;
+      }
 
       const telegraphMs =
-        this.kind === 'crumble' ? 260 : this.kind === 'drop' ? 160 : this.kind === 'shift' ? 140 : 190;
+        this.kind === 'crumble'
+          ? 260
+          : this.kind === 'drop'
+            ? 160
+            : this.kind === 'shift'
+              ? 140
+              : this.kind === 'saw'
+                ? 220
+                : this.kind === 'fakedoor'
+                  ? 180
+                  : 190;
 
       if (this.timerMs >= telegraphMs) {
         this.phase = 'active';
@@ -161,32 +239,46 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
       return;
     }
 
-    // Cooldown before re-arming cleanly
-    if (this.timerMs >= 1600) {
+    if (this.timerMs >= 1650) {
       this.resetVisuals();
     }
   }
 
   private enterActive(): void {
+    if (this.kind === 'launch') return;
     this.lethal = true;
+
     if (this.kind === 'popspike') {
       this.setAlpha(1);
       this.setScale(1, 1);
       this.y = this.homeY;
       this.gameScene.burst(this.x, this.y, 0xff3b6b, 7);
     } else if (this.kind === 'crumble') {
-      // Shatter fake crust -> bubbling crimson spike pit for 1.4s
       this.setTexture(TEX.trapPop);
       this.setTint(0xff3b6b);
       this.setAlpha(0.95);
       this.y = this.floorY + 4;
       this.gameScene.burst(this.x, this.floorY + 12, 0xc98a4b, 12);
-      this.gameScene.cameras.main.shake(70, 0.003);
+      this.gameScene.shakeCamera(70, 0.003);
     } else if (this.kind === 'drop') {
       this.setTint(0xff5ca8);
     } else if (this.kind === 'shift') {
       this.setTint(0xff3b6b);
       this.setScale(1.05, 1.05);
+    } else if (this.kind === 'saw') {
+      this.setAlpha(1);
+      this.setScale(1, 1);
+      this.y = this.floorY + 2;
+      this.gameScene.burst(this.x, this.y, 0xffd166, 10);
+      this.gameScene.shakeCamera(65, 0.003);
+    } else if (this.kind === 'fakedoor') {
+      // Morph decoy portal into jagged crimson spikes!
+      this.setTexture(TEX.trapPop);
+      this.setTint(0xff3b6b);
+      this.setScale(1.15, 1.15);
+      this.y = this.floorY;
+      this.gameScene.burst(this.x, this.y, 0xff3b6b, 14);
+      this.gameScene.shakeCamera(95, 0.0045);
     }
   }
 
@@ -213,7 +305,7 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
         this.y = Math.min(this.floorY, this.y + (620 * dt) / 1000);
         if (this.y >= this.floorY) {
           this.gameScene.burst(this.x, this.floorY + 12, 0xff5ca8, 10);
-          this.gameScene.cameras.main.shake(95, 0.0045);
+          this.gameScene.shakeCamera(95, 0.0045);
           this.timerMs = 0;
         }
       } else if (this.timerMs >= 680) {
@@ -235,6 +327,33 @@ export class DevilTrap extends Phaser.Physics.Arcade.Sprite {
           this.phase = 'cooldown';
           this.timerMs = 0;
         }
+      }
+    } else if (this.kind === 'saw') {
+      // Spin rapidly and physically chase the player's horizontal position along a bounded track
+      this.angle += dt * 0.9;
+      const player = this.gameScene.player;
+      const chaseDir = player ? Math.sign(player.x - this.x) || 1 : Math.sign(this.targetX - this.homeX) || 1;
+      const maxRange = 170;
+      const nextX = this.x + (chaseDir * 175 * dt) / 1000;
+      if (Math.abs(nextX - this.homeX) <= maxRange) {
+        this.x = nextX;
+      }
+      if (this.timerMs >= 1950) {
+        this.lethal = false;
+        this.setAlpha(0.3);
+        this.phase = 'cooldown';
+        this.timerMs = 0;
+      }
+    } else if (this.kind === 'fakedoor') {
+      if (this.timerMs >= 1450) {
+        this.lethal = false;
+        this.setAlpha(0.25);
+        this.phase = 'cooldown';
+        this.timerMs = 0;
+      }
+    } else if (this.kind === 'launch') {
+      if (this.timerMs >= 320) {
+        this.resetVisuals();
       }
     }
   }

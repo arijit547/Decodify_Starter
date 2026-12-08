@@ -7,6 +7,7 @@ import { createBackground } from '@/core/background';
 import { synth } from '@/core/synth';
 import { createGameTextures } from '@/core/textures';
 import { PLAYER_SPEC } from '@/content/player';
+import { profileManager } from '@/systems/ProfileManager';
 import { save } from '@/systems/SaveManager';
 
 export class BootScene extends Phaser.Scene {
@@ -16,6 +17,9 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     loadTuningOverrides();
+    const { settings } = profileManager.get();
+    synth.setMuted(!settings.sfxEnabled);
+    synth.setMusicEnabled(settings.musicEnabled);
     createGameTextures(this);
     this.scene.start(SCENES.PRELOAD);
   }
