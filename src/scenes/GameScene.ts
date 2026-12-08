@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { enhanceNpcDialogue } from '@/ai/oracle';
 import { DEPTH, GAME, SCENES } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { resolveTheme } from '@/config/theme';
@@ -146,6 +147,21 @@ export class GameScene extends Phaser.Scene {
     bus.emit('phase:changed', { bit: this.phase.bit });
 
     this.bindKeys();
+
+    // Non-blocking AI Oracle NPC enhancement (keeps authored fallback when offline — EC-13).
+    const oracleNpc = this.groups.npcs.getChildren()[0] as Npc | undefined;
+    if (oracleNpc) {
+      void enhanceNpcDialogue(
+        oracleNpc,
+        {
+          levelName: def.name,
+          deaths: gameState.deathsInLevel,
+          shards: gameState.levelShards,
+          coins: gameState.coins,
+        },
+        () => this.sys.isActive(),
+      );
+    }
 
     this.events.once('shutdown', () => {
       this.unsubscribers.forEach((off) => off());
