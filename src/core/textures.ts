@@ -766,137 +766,243 @@ function drawDeathMark(ctx: Ctx): void {
 }
 
 /**
- * Draws a 3-frame (`192 × 80`, each `64 × 80`) pixel-art **Tung Tung Tung Sahur**
- * wooden log character wielding a big wooden baseball bat!
- *  - Frame 0: Sprinting stride A (bat raised)
- *  - Frame 1: Sprinting stride B (bat cocked high)
- *  - Frame 2: BIG BONK SWING! (bat slammed forward to the left with impact lines!)
+ * Draws a 4-frame (`288 × 112`, each `72 × 112`) authentic pixel-art
+ * **Tung Tung Tung Sahur**: tall slender cylindrical wooden log body,
+ * VERY THIN LONG stick-like legs & arms (`chikon ar lomba pa`), big staring
+ * eyes, long nose, and big wooden baseball bat!
+ *  - Frame 0: Long-legged sprint stride A
+ *  - Frame 1: Long-legged sprint stride B
+ *  - Frame 2: Wind-up (bat lifted HIGH overhead ready to whack!)
+ *  - Frame 3: BIG SMASH / BARI MARA (bat swung all the way down to the left!)
  */
 function drawTungTung(ctx: Ctx): void {
-  ctx.clearRect(0, 0, 192, 80);
+  ctx.clearRect(0, 0, 288, 112);
 
-  for (let f = 0; f < 3; f++) {
-    const ox = f * 64;
-    const bob = f === 1 ? -2 : f === 2 ? 2 : 0;
-    const stride = f === 0 ? 5 : f === 1 ? -5 : 3;
+  for (let f = 0; f < 4; f++) {
+    const ox = f * 72;
+    const bob = f === 1 ? -2 : f === 2 ? -3 : f === 3 ? 2 : 0;
 
     // Ground shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
     ctx.beginPath();
-    ctx.ellipse(ox + 34, 75, 15, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(ox + 40, 107, 16, 4, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Wooden stick legs + feet
-    ctx.fillStyle = '#7c451c';
-    ctx.fillRect(ox + 26 - stride, 58 + bob, 5, 15);
-    ctx.fillRect(ox + 36 + stride, 58 + bob, 5, 15);
-    ctx.fillStyle = '#5c3111';
-    ctx.fillRect(ox + 23 - stride, 71 + bob, 8, 4);
-    ctx.fillRect(ox + 33 + stride, 71 + bob, 8, 4);
+    // --- 1. LONG, VERY SKINNY LEGS (`chikon ar lomba pa` ~42px long!) ---
+    const kneeShiftA = f === 0 ? 11 : f === 1 ? -10 : f === 2 ? -4 : 6;
+    const kneeShiftB = f === 0 ? -11 : f === 1 ? 10 : f === 2 ? 6 : -7;
+    const footLiftA = f === 0 ? 5 : f === 1 ? 0 : 0;
+    const footLiftB = f === 1 ? 5 : 0;
 
-    // Tall cylindrical wooden log body
-    ctx.fillStyle = '#a86530';
-    rounded(ctx, ox + 21, 12 + bob, 25, 48, 9);
-    ctx.fill();
-    // Wood highlight & darker bark side
-    ctx.fillStyle = '#c88447';
-    rounded(ctx, ox + 23, 14 + bob, 11, 44, 5);
-    ctx.fill();
-    ctx.fillStyle = '#7f481e';
-    ctx.fillRect(ox + 40, 16 + bob, 5, 40);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
 
-    // Top cut-log ring cap
-    ctx.fillStyle = '#dfb07b';
+    // Back skinny leg (dark wood outline + warm tan stick)
+    const hipY = 63 + bob;
+    const drawSkinnyLeg = (hipX: number, stride: number, lift: number, shade: string) => {
+      const kneeX = hipX + stride * 0.55;
+      const kneeY = hipY + 21 - lift * 0.5;
+      const footX = hipX + stride;
+      const footY = 104 - lift;
+
+      ctx.strokeStyle = '#4a260e';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(hipX, hipY);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(footX, footY);
+      ctx.stroke();
+
+      ctx.strokeStyle = shade;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(hipX, hipY);
+      ctx.lineTo(kneeX, kneeY);
+      ctx.lineTo(footX, footY);
+      ctx.stroke();
+
+      // Thin bare wooden foot pointing left
+      ctx.fillStyle = shade;
+      ctx.fillRect(footX - 7, footY - 1, 9, 3);
+      ctx.fillStyle = '#4a260e';
+      ctx.fillRect(footX - 7, footY + 2, 9, 1);
+    };
+
+    drawSkinnyLeg(ox + 36, kneeShiftB, footLiftB, '#9a5d2e');
+    drawSkinnyLeg(ox + 43, kneeShiftA, footLiftA, '#c4834c');
+
+    // --- 2. Back Skinny Arm ---
+    ctx.strokeStyle = '#4a260e';
+    ctx.lineWidth = 4.5;
     ctx.beginPath();
-    ctx.ellipse(ox + 33.5, 14 + bob, 12, 4, 0, 0, Math.PI * 2);
+    ctx.moveTo(ox + 46, 38 + bob);
+    ctx.lineTo(ox + 56, 51 + bob + (f === 2 ? -8 : 0));
+    ctx.lineTo(ox + 53, 64 + bob + (f === 2 ? -10 : 0));
+    ctx.stroke();
+    ctx.strokeStyle = '#a66634';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(ox + 46, 38 + bob);
+    ctx.lineTo(ox + 56, 51 + bob + (f === 2 ? -8 : 0));
+    ctx.lineTo(ox + 53, 64 + bob + (f === 2 ? -10 : 0));
+    ctx.stroke();
+
+    // --- 3. Tall Slender Cylindrical Wooden Log Body (classic Tung Tung proportions!) ---
+    const bodyX = ox + 30;
+    const bodyY = 12 + bob;
+    const bodyW = 20;
+    const bodyH = 53;
+
+    ctx.fillStyle = '#b97842';
+    rounded(ctx, bodyX, bodyY, bodyW, bodyH, 7);
     ctx.fill();
-    ctx.strokeStyle = '#7f481e';
+    // Smooth tan wood highlight on left, deeper bark shadow on right
+    ctx.fillStyle = '#d3955f';
+    rounded(ctx, bodyX + 2, bodyY + 2, 9, bodyH - 4, 4);
+    ctx.fill();
+    ctx.fillStyle = '#8b5124';
+    ctx.fillRect(bodyX + bodyW - 4, bodyY + 4, 4, bodyH - 8);
+    // Crisp dark outline
+    ctx.strokeStyle = '#4a260e';
+    ctx.lineWidth = 1.5;
+    rounded(ctx, bodyX, bodyY, bodyW, bodyH, 7);
+    ctx.stroke();
+
+    // Top cut-log flat oval cap
+    ctx.fillStyle = '#e5b887';
+    ctx.beginPath();
+    ctx.ellipse(bodyX + bodyW / 2, bodyY + 3, bodyW / 2 - 0.5, 3.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#6b3a17';
     ctx.lineWidth = 1.2;
     ctx.stroke();
 
-    // Vertical wood grain lines
-    ctx.fillStyle = '#7f481e';
-    ctx.fillRect(ox + 26, 40 + bob, 1.5, 12);
-    ctx.fillRect(ox + 37, 42 + bob, 1.5, 14);
-    ctx.fillRect(ox + 32, 47 + bob, 1.5, 9);
+    // Subtle wood grain strokes
+    ctx.fillStyle = '#8b5124';
+    ctx.fillRect(bodyX + 5, bodyY + 38, 1.5, 10);
+    ctx.fillRect(bodyX + 13, bodyY + 40, 1.5, 11);
 
-    // Huge goofy staring white eyes + tiny pupils (facing LEFT toward player!)
+    // --- 4. Iconic Eerie-Goofy Tung Tung Face (facing LEFT!) ---
+    // Big round staring white eyes with subtle dark eyelids
     ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 27, 26 + bob, 5.2);
+    circle(ctx, bodyX + 5.5, bodyY + 17, 4.4);
     ctx.fill();
-    circle(ctx, ox + 36.5, 26 + bob, 5.2);
+    circle(ctx, bodyX + 14, bodyY + 17, 4.4);
     ctx.fill();
-    ctx.strokeStyle = '#2d1607';
-    ctx.lineWidth = 1.2;
-    circle(ctx, ox + 27, 26 + bob, 5.2);
-    ctx.stroke();
-    circle(ctx, ox + 36.5, 26 + bob, 5.2);
-    ctx.stroke();
-
-    // Tiny intense pupils looking left
-    ctx.fillStyle = '#09090b';
-    circle(ctx, ox + 25.5, 26 + bob, 2.1);
-    ctx.fill();
-    circle(ctx, ox + 35, 26 + bob, 2.1);
-    ctx.fill();
-
-    // Expressive angled eyebrows
     ctx.strokeStyle = '#3b1d0a';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(ox + 22, 19 + bob);
-    ctx.lineTo(ox + 30, 21 + bob);
-    ctx.moveTo(ox + 41, 19 + bob);
-    ctx.lineTo(ox + 33, 21 + bob);
+    ctx.lineWidth = 1.1;
+    circle(ctx, bodyX + 5.5, bodyY + 17, 4.4);
+    ctx.stroke();
+    circle(ctx, bodyX + 14, bodyY + 17, 4.4);
     ctx.stroke();
 
-    // Big goofy nose + cheeky grin
-    ctx.fillStyle = '#8b4e21';
-    rounded(ctx, ox + 29, 29 + bob, 5, 6, 2);
+    // Small intense pupils staring left
+    ctx.fillStyle = '#09090b';
+    circle(ctx, bodyX + 4.3, bodyY + 17, 1.8);
+    ctx.fill();
+    circle(ctx, bodyX + 12.8, bodyY + 17, 1.8);
+    ctx.fill();
+
+    // Arched eyebrows
+    ctx.strokeStyle = '#3b1d0a';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(bodyX + 2, bodyY + 11);
+    ctx.lineTo(bodyX + 8.5, bodyY + 12.5);
+    ctx.moveTo(bodyX + 17.5, bodyY + 11);
+    ctx.lineTo(bodyX + 11, bodyY + 12.5);
+    ctx.stroke();
+
+    // Long slender nose + cheeky slightly-open smirk
+    ctx.fillStyle = '#995929';
+    rounded(ctx, bodyX + 7.5, bodyY + 19, 4, 7, 2);
     ctx.fill();
     ctx.fillStyle = '#3b1d0a';
-    ctx.fillRect(ox + 26, 37 + bob, 12, 3);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(ox + 28, 37 + bob, 8, 1.5);
+    rounded(ctx, bodyX + 5.5, bodyY + 28, 9, 3.5, 1.5);
+    ctx.fill();
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(bodyX + 7, bodyY + 28.5, 6, 1.3);
 
-    // Wooden arm + BIG WOODEN BASEBALL BAT!
-    ctx.save();
+    // --- 5. Long Skinny Front Arm + BIG WOODEN BASEBALL BAT! ---
+    const shX = bodyX + 2;
+    const shY = bodyY + 26;
+    let handX = ox + 17;
+    let handY = bodyY + 34;
+
     if (f === 2) {
-      // Frame 2: BIG FORWARD BONK SWING TO THE LEFT!
-      ctx.fillStyle = '#8b4e21';
-      ctx.fillRect(ox + 12, 33 + bob, 13, 5);
-      // Horizontal bat smashing left
-      ctx.fillStyle = '#d99b52';
-      rounded(ctx, ox + 1, 29 + bob, 21, 9, 4);
-      ctx.fill();
-      ctx.strokeStyle = '#6b3a14';
-      ctx.lineWidth = 1.5;
-      rounded(ctx, ox + 1, 29 + bob, 21, 9, 4);
-      ctx.stroke();
-      // Comic yellow impact sparks at bat tip!
-      ctx.fillStyle = '#fde047';
-      ctx.fillRect(ox + 0, 24 + bob, 4, 3);
-      ctx.fillRect(ox + 0, 39 + bob, 4, 3);
-      ctx.fillRect(ox + 5, 22 + bob, 3, 4);
+      // Wind-up HIGH overhead!
+      handX = ox + 24;
+      handY = bodyY + 12;
+    } else if (f === 3) {
+      // SMASH forward & downward to the left!
+      handX = ox + 13;
+      handY = bodyY + 39;
+    } else if (f === 1) {
+      handX = ox + 19;
+      handY = bodyY + 27;
+    }
+
+    // Skinny wooden arm
+    ctx.strokeStyle = '#4a260e';
+    ctx.lineWidth = 4.5;
+    ctx.beginPath();
+    ctx.moveTo(shX, shY);
+    ctx.lineTo((shX + handX) / 2, (shY + handY) / 2 + 3);
+    ctx.lineTo(handX, handY);
+    ctx.stroke();
+    ctx.strokeStyle = '#c4834c';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(shX, shY);
+    ctx.lineTo((shX + handX) / 2, (shY + handY) / 2 + 3);
+    ctx.lineTo(handX, handY);
+    ctx.stroke();
+
+    // Wooden Baseball Bat anchored cleanly in his hand
+    ctx.save();
+    ctx.translate(handX, handY);
+    if (f === 2) {
+      // Raised high behind/above head for dramatic windup
+      ctx.rotate(0.55);
+      drawBatShape(ctx, -3, -32);
+    } else if (f === 3) {
+      // Swung all the way down-left delivering the BARI/BONK!
+      ctx.rotate(-1.45);
+      drawBatShape(ctx, -3, -34);
     } else {
-      // Frames 0 & 1: Arm holding bat raised up ready to bonk!
-      const tilt = f === 1 ? -0.4 : -0.15;
-      ctx.fillStyle = '#8b4e21';
-      ctx.fillRect(ox + 14, 33 + bob, 10, 5);
-      ctx.translate(ox + 16, 34 + bob);
-      ctx.rotate(tilt);
-      ctx.fillStyle = '#d99b52';
-      rounded(ctx, -4, -26, 8, 28, 4);
-      ctx.fill();
-      ctx.strokeStyle = '#6b3a14';
-      ctx.lineWidth = 1.4;
-      rounded(ctx, -4, -26, 8, 28, 4);
-      ctx.stroke();
-      ctx.fillStyle = '#f5cfa0';
-      ctx.fillRect(-1, -23, 2, 16);
+      // Carried upright/angled forward while sprinting
+      ctx.rotate(f === 1 ? -0.35 : -0.15);
+      drawBatShape(ctx, -3, -30);
     }
     ctx.restore();
+
+    // Impact comic sparks on Frame 3 (SMASH!)
+    if (f === 3) {
+      ctx.fillStyle = '#fde047';
+      ctx.fillRect(ox + 1, bodyY + 28, 4, 3);
+      ctx.fillRect(ox + 4, bodyY + 46, 4, 3);
+      ctx.fillRect(ox + 8, bodyY + 24, 3, 4);
+    }
   }
+}
+
+function drawBatShape(ctx: Ctx, x: number, y: number): void {
+  // Tapered wooden baseball bat (thick barrel at top, slim grip at bottom)
+  ctx.fillStyle = '#d99b52';
+  ctx.beginPath();
+  ctx.moveTo(x + 1, y + 32); // handle bottom
+  ctx.lineTo(x + 5, y + 32);
+  ctx.lineTo(x + 7.5, y + 4); // thick barrel right
+  ctx.arc(x + 3, y + 4, 4.5, 0, Math.PI, true); // rounded top
+  ctx.lineTo(x - 1.5, y + 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#5c3111';
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  // Wood highlight on barrel
+  ctx.fillStyle = '#f5d0a1';
+  ctx.fillRect(x + 1, y + 5, 2, 16);
 }
 
 /**
@@ -952,7 +1058,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.trapFakeDoor, 32, 48, drawTrapFakeDoor);
   makeCanvas(scene, TEX.trapLaunch, 32, 32, drawTrapLaunch);
   makeCanvas(scene, TEX.deathMark, 20, 20, drawDeathMark);
-  makeCanvas(scene, TEX.tungtung, 192, 80, drawTungTung);
+  makeCanvas(scene, TEX.tungtung, 288, 112, drawTungTung);
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
@@ -976,7 +1082,7 @@ export function createGameTextures(scene: Phaser.Scene): void {
   addStripFrames(scene, TEX.walker, 2, 32);
   addStripFrames(scene, TEX.drone, 2, 32);
   addStripFrames(scene, TEX.sentinel, 2, 32);
-  addRectStripFrames(scene, TEX.tungtung, 3, 64, 80);
+  addRectStripFrames(scene, TEX.tungtung, 4, 72, 112);
 }
 
 function addRectStripFrames(
