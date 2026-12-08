@@ -1,23 +1,8 @@
+import { TUNING } from '@/config/physics';
 import { Player } from '@/entities/Player';
+import { input } from '@/systems/InputManager';
 import type { GameScene } from '@/scenes/GameScene';
 
-/**
- * ┌──────────────────────────────────────────────────────────────────┐
- * │  YOUR CHARACTER LIVES HERE                                       │
- * └──────────────────────────────────────────────────────────────────┘
- *
- * The hero sheet is 8 frames of 32×32 in this order:
- *
- *   0 idle | 1 2 3 4 run | 5 jump | 6 fall | 7 hurt
- *
- * To use your own art:
- *   1. draw/save a PNG with that exact layout (256×32)
- *   2. load it in PreloadScene:  this.load.spritesheet('my-hero', 'assets/hero.png', { frameWidth: 32, frameHeight: 32 })
- *   3. set `texture: 'my-hero'` below
- *
- * To change abilities, subclass Player and return it from `createPlayer`.
- * docs/EXTENDING.md walks through both.
- */
 export interface PlayerSpec {
   texture: string;
   body: { width: number; height: number; offsetX: number; offsetY: number };
@@ -32,7 +17,6 @@ export interface PlayerSpec {
 }
 
 export const PLAYER_SPEC: PlayerSpec = {
-  // TODO(workshop): change this to your own spritesheet key (challenge 4).
   texture: 'hero',
   body: { width: 16, height: 24, offsetX: 8, offsetY: 5 },
   anims: {
@@ -45,8 +29,163 @@ export const PLAYER_SPEC: PlayerSpec = {
   runFrameRate: 12,
 };
 
-/** Swap this for your own subclass to change how the hero moves. */
+/**
+ * Bit — the Decodify diagnostic packet hero.
+ *
+ * Extends the reference `Player` controller cleanly with:
+ * - Packet Dash (`Shift` / `X` / `K`): 140ms horizontal burst (1 mid-air charge,
+ *   refilled on ground, spring launch, or enemy stomp), wall-cancel, and world clamp (`EC-02`).
+ * - Squash & stretch visual juice on jump/land + dash afterimages.
+ */
+export class PacketHero extends Player {
+  private dashCharges = 1;
+  private dashRemainingMs = 0;
+  private dashDir = 1;
+  private dashCooldownUntil = 0;
+  private wasOnGround = false;
+  private wasJumpingUp = false;
+  private ghostTimer = 0;
+  private gameScene: GameScene;
+
+  constructor(scene: GameScene, x: number, y: number, spec: PlayerSpec) {
+    super(scene, x, y, spec);
+    this.gameScene = scene;
+  }
+
+  get isDashing(): boolean {
+    return this.dashRemainingMs > 0;
+  }
+
+  get hasDashCharge(): boolean {
+    return this.dashCharges > 0;
+  }
+
+  refillDash(): void {
+    this.dashCharges = 1;
+  }
+
+  override bounce(strength = TUNING.stompBounce): void {
+    super.bounce(strength);
+    this.dashCharges = 1;
+    this.dashRemainingMs = 0;
+    this.body.setAllowGravity(true);
+    this.popScale(0.84, 1.2);
+  }
+
+  override springBounce(): void {
+    super.springBounce();
+    this.dashCharges = 1;
+    this.dashRemainingMs = 0;
+    this.body.setAllowGravity(true);
+    this.popScale(0.78, 1.28);
+  }
+
+  override update(time: number, delta: number): void {
+    if (this.dead) return;
+
+    const onGround = this.body.blocked.down;
+    if (onGround) {
+      this.dashCharges = 1;
+      if (!this.wasOnGround) {
+        this.popScale(1.22, 0.8);
+        this.gameScene.emitDust(this.x, this.body.bottom - 2, 4);
+      }
+    }
+
+    // Trigger Packet Dash when charged and off cooldown
+    if (
+      this.dashRemainingMs <= 0 &&
+      this.dashCharges > 0 &&
+      time >= this.dashCooldownUntil &&
+      input.consumeDash()
+    ) {
+      const inputDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+      this.dashDir = inputDir !== 0 ? inputDir : this.direction;
+      this.dashCharges = 0;
+      this.dashRemainingMs = TUNING.dashMs;
+      this.dashCooldownUntil = time + TUNING.dashMs + TUNING.dashCooldownMs;
+      this.ghostTimer = 0;
+      this.body.setAllowGravity(false);
+      this.body.setMaxVelocity(Math.max(TUNING.dashSpeed + 40, TUNING.maxRun * 2.2), TUNING.maxFall);
+      this.body.setVelocity(this.dashDir * TUNING.dashSpeed, 0);
+      this.setFlipX(this.dashDir < 0);
+      this.popScale(1.3, 0.74);
+      this.gameScene.onPlayerDash(this.x, this.y);
+    }
+
+    if (this.dashRemainingMs > 0) {
+      this.dashRemainingMs -= delta;
+      this.ghostTimer += delta;
+
+      if (this.ghostTimer >= 35) {
+        this.ghostTimer = 0;
+        this.spawnAfterimage();
+      }
+
+      // Cancel dash cleanly if colliding into a wall (`EC-02`)
+      const hitWall =
+        (this.dashDir < 0 && this.body.blocked.left) ||
+        (this.dashDir > 0 && this.body.blocked.right);
+
+      if (hitWall || this.dashRemainingMs <= 0) {
+        this.dashRemainingMs = 0;
+        this.body.setAllowGravity(true);
+        this.body.setVelocityX(this.dashDir * TUNING.maxRun * 0.85);
+      } else {
+        this.body.setVelocity(this.dashDir * TUNING.dashSpeed, 0);
+      }
+    } else {
+      super.update(time, delta);
+      // Detect jump takeoff for subtle stretch + SFX hook
+      const jumpingUpNow = !this.body.blocked.down && this.body.velocity.y < -TUNING.jumpVelocity * 0.8;
+      if (this.wasOnGround && jumpingUpNow && !this.wasJumpingUp) {
+        this.popScale(0.84, 1.2);
+        this.gameScene.onPlayerJump(this.x, this.body.bottom - 2);
+      }
+      this.wasJumpingUp = jumpingUpNow;
+    }
+
+    // Clamp horizontally within level bounds so dashing/walking never leaves map (`EC-02`)
+    const maxX = Math.max(16, this.gameScene.level.widthPx - 8);
+    if (this.x < 8) {
+      this.x = 8;
+      if (this.body.velocity.x < 0) this.body.setVelocityX(0);
+    } else if (this.x > maxX) {
+      this.x = maxX;
+      if (this.body.velocity.x > 0) this.body.setVelocityX(0);
+    }
+
+    this.wasOnGround = onGround;
+  }
+
+  private popScale(sx: number, sy: number): void {
+    this.scene.tweens.killTweensOf(this);
+    this.setScale(sx, sy);
+    this.scene.tweens.add({
+      targets: this,
+      scaleX: 1,
+      scaleY: 1,
+      duration: 140,
+      ease: 'Back.easeOut',
+    });
+  }
+
+  private spawnAfterimage(): void {
+    const ghost = this.scene.add
+      .sprite(this.x, this.y, this.texture.key, this.frame.name)
+      .setFlipX(this.flipX)
+      .setTint(0x36e6ff)
+      .setAlpha(0.55)
+      .setDepth(this.depth - 1);
+    this.scene.tweens.add({
+      targets: ghost,
+      alpha: 0,
+      duration: 180,
+      onComplete: () => ghost.destroy(),
+    });
+  }
+}
+
 export function createPlayer(scene: GameScene, x: number, y: number): Player {
-  // TODO(workshop): return your own Player subclass here (challenge 8).
-  return new Player(scene, x, y, PLAYER_SPEC);
+  return new PacketHero(scene, x, y, PLAYER_SPEC);
 }

@@ -26,6 +26,8 @@ export const TEX = {
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
+  phase0: 'phase-0',
+  phase1: 'phase-1',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -427,12 +429,46 @@ function drawHero(ctx: Ctx): void {
   for (let i = 0; i < HERO_FRAME_COUNT; i++) drawFrame(i);
 }
 
+function drawPhaseBlock(ctx: Ctx, bit: 0 | 1): void {
+  const fill = bit === 0 ? '#0d3b54' : '#4a1242';
+  const border = bit === 0 ? '#36e6ff' : '#ff5ca8';
+  const glow = bit === 0 ? 'rgba(54, 230, 255, 0.25)' : 'rgba(255, 92, 168, 0.25)';
+
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = fill;
+  rounded(ctx, 1, 1, 30, 30, 4);
+  ctx.fill();
+
+  ctx.fillStyle = glow;
+  ctx.fillRect(4, 4, 24, 8);
+
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 2;
+  rounded(ctx, 2, 2, 28, 28, 4);
+  ctx.stroke();
+
+  // Crisp binary glyph (0 or 1)
+  ctx.fillStyle = border;
+  if (bit === 0) {
+    ctx.fillRect(12, 10, 8, 2);
+    ctx.fillRect(12, 20, 8, 2);
+    ctx.fillRect(11, 12, 2, 8);
+    ctx.fillRect(19, 12, 2, 8);
+  } else {
+    ctx.fillRect(15, 10, 3, 12);
+    ctx.fillRect(13, 12, 2, 2);
+    ctx.fillRect(12, 20, 8, 2);
+  }
+}
+
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.tileDirt, 32, 32, drawDirt);
   makeCanvas(scene, TEX.tileGrass, 32, 32, drawGrassTop);
   makeCanvas(scene, TEX.tileOneway, 32, 32, drawOneway);
+  makeCanvas(scene, TEX.phase0, 32, 32, (ctx) => drawPhaseBlock(ctx, 0));
+  makeCanvas(scene, TEX.phase1, 32, 32, (ctx) => drawPhaseBlock(ctx, 1));
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
